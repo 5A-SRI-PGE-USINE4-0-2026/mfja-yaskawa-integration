@@ -4,7 +4,7 @@ This repository contains the Gazebo Harmonic / ROS 2 Jazzy simulation assets for
 
 Pour le HC10 droit et la dépose d'un cube sur le Montrac, suivre [l'installation et le démarrage Yaskawa](#simulation-yaskawa-et-pick-and-place-en-salle-315).
 
-## 📖 General Overview
+##  General Overview
 
 The simulation environment provides a comprehensive digital twin of the MFJA 3rd floor, featuring multiple work cells, industrial robotic arms (KUKA, Stäubli, Yaskawa), and mobile robots (TIAGo). 
 
@@ -14,7 +14,7 @@ Whether you are testing mobile robot navigation on the full floor, running pick-
 
 ---
 
-## 🛠️ Installation Guide
+##  Installation Guide
 
 The project requires **Ubuntu 24.04** and **ROS 2 Jazzy**. The repository acts as a meta-repository and must be built inside a colcon workspace.
 
@@ -59,7 +59,7 @@ source install/setup.bash
 
 ---
 
-## ⚡ Basic Commands & Quick Start
+##  Basic Commands & Quick Start
 
 The repository offers multiple run modes depending on what you want to test.
 
@@ -236,7 +236,7 @@ L'intégration se trouve dans le lanceur, `yaskawa/`, les adaptations natives de
 
 ---
 
-## 📂 Repository Layout
+##  Repository Layout
 
 *   `mfja_3rd_floor_description/`: Gazebo worlds, models, meshes, and URDF/SDF assets.
 *   `mfja_rail_interfaces/`: Custom ROS 2 interfaces for commands, states, and sensors.
@@ -245,7 +245,7 @@ L'intégration se trouve dans le lanceur, `yaskawa/`, les adaptations natives de
 
 ---
 
-## 📚 Detailed Documentation
+##  Detailed Documentation
 
 For a deep dive into advanced features, please refer to our dedicated documentation files:
 
