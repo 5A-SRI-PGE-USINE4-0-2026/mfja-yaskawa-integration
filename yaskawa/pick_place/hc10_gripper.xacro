@@ -1,0 +1,102 @@
+<?xml version="1.0"?>
+<!-- Tool frame and prismatic layout from MFJA INTERNSHIP-ALI-2026, HC10 GEH6040IL. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="jaw_travel" value="0.040"/>
+  <xacro:property name="jaw_force" value="15.0"/>
+
+  <xacro:macro name="hc10_jaw" params="side direction simulated">
+    <xacro:property name="jaw" value="gripper_${side}_jaw"/>
+    <link name="${jaw}">
+      <inertial>
+        <origin xyz="0 0 0.041"/>
+        <mass value="0.08"/>
+        <inertia ixx="0.000028" iyy="0.000025" izz="0.000005" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0.039"/>
+        <geometry><box size="0.012 0.022 0.078"/></geometry>
+        <material name="jaw_aluminium"><color rgba="0.68 0.71 0.73 1"/></material>
+      </visual>
+      <visual>
+        <origin xyz="${-direction * 0.0075} 0 0.058"/>
+        <geometry><box size="0.003 0.024 0.040"/></geometry>
+        <material name="jaw_pad"><color rgba="0.10 0.11 0.12 1"/></material>
+      </visual>
+      <collision name="${jaw}_finger">
+        <origin xyz="0 0 0.039"/>
+        <geometry><box size="0.012 0.022 0.078"/></geometry>
+      </collision>
+      <collision name="${jaw}_pad">
+        <origin xyz="${-direction * 0.0075} 0 0.058"/>
+        <geometry><box size="0.003 0.024 0.040"/></geometry>
+      </collision>
+    </link>
+    <joint name="${jaw}_joint" type="prismatic">
+      <parent link="gripper"/>
+      <child link="${jaw}"/>
+      <origin xyz="${direction * 0.025} 0 0.0482"/>
+      <axis xyz="${direction} 0 0"/>
+      <limit lower="0" upper="${jaw_travel}" effort="${jaw_force}" velocity="0.25"/>
+      <dynamics damping="4.0"/>
+    </joint>
+    <xacro:if value="${simulated}">
+      <gazebo reference="${jaw}">
+        <mu1>1.4</mu1>
+        <mu2>1.4</mu2>
+        <sensor name="${jaw}_contact" type="contact">
+          <always_on>true</always_on>
+          <topic>/model/yaskawa_RIGHT/gripper/${side}_contact</topic>
+          <!-- sdformat appends collision and the index of the second URDF collision. -->
+          <contact>
+            <collision>${jaw}_pad_collision_1</collision>
+            <topic>/model/yaskawa_RIGHT/gripper/${side}_contact</topic>
+          </contact>
+        </sensor>
+      </gazebo>
+      <gazebo>
+        <plugin filename="gz-sim-joint-position-controller-system"
+                name="gz::sim::systems::JointPositionController">
+          <joint_name>${jaw}_joint</joint_name>
+          <topic>/model/yaskawa_RIGHT/gripper/command</topic>
+          <initial_position>${jaw_travel}</initial_position>
+          <p_gain>1400</p_gain>
+          <i_gain>0</i_gain>
+          <d_gain>7</d_gain>
+          <cmd_min>${-jaw_force}</cmd_min>
+          <cmd_max>${jaw_force}</cmd_max>
+        </plugin>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="mfja_hc10_gripper" params="simulated">
+    <joint name="tool0_gripper" type="fixed">
+      <parent link="tool0"/>
+      <child link="gripper"/>
+    </joint>
+    <link name="gripper">
+      <inertial>
+        <origin xyz="0 0 0.024"/>
+        <mass value="0.58"/>
+        <inertia ixx="0.00041" iyy="0.00050" izz="0.00069" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0.024"/>
+        <geometry><box size="0.090 0.078 0.048"/></geometry>
+        <material name="gripper_dark"><color rgba="0.16 0.18 0.20 1"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0.024"/>
+        <geometry><box size="0.090 0.078 0.048"/></geometry>
+      </collision>
+    </link>
+    <xacro:hc10_jaw side="left" direction="${-1}" simulated="${simulated}"/>
+    <xacro:hc10_jaw side="right" direction="${1}" simulated="${simulated}"/>
+    <joint name="gripper_tcp_joint" type="fixed">
+      <parent link="gripper"/>
+      <child link="gripper_tcp"/>
+      <origin xyz="0 0 0.1182"/>
+    </joint>
+    <link name="gripper_tcp"/>
+  </xacro:macro>
+</robot>

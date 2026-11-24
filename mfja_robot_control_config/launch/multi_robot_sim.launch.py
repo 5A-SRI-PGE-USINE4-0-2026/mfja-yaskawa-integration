@@ -421,7 +421,9 @@ def _launch_setup(context, *args, **kwargs):
     ]
 
     if enable_gui:
-        actions.append(
+        # Fetch the initial scene after the 3 s robot-spawn stage. Opening the
+        # client immediately can omit runtime-spawned robot visuals locally.
+        actions.append(TimerAction(period=8.0, actions=[
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     os.path.join(
@@ -435,7 +437,7 @@ def _launch_setup(context, *args, **kwargs):
                     'on_exit_shutdown': 'true',
                 }.items(),
             )
-        )
+        ]))
 
     spawn_actions = [
         Node(

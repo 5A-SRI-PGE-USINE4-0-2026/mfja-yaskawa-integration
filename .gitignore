@@ -2,6 +2,9 @@
 build/
 install/
 log/
+/.yaskawa/
+/audit/
+.pytest_cache/
 .codex/
 .codex
 __pycache__/

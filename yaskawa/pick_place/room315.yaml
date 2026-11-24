@@ -1,0 +1,30 @@
+# Positions du centre du cube, dans world. La table est à z = 0.632374 m.
+cube:
+  size_m: 0.05
+  mass_kg: 0.12
+  start: A
+  orientation_rpy_rad: [0.0, 0.0, 0.0]
+stations:
+  A: [-14.83, -2.79, 0.657374]
+  B: [-14.83, -2.90, 0.657374]
+# Le modèle libre part légèrement au-dessus de la table et se stabilise sous gravité.
+spawn_clearance_m: 0.005
+approach_height_m: 0.085
+release_clearance_m: 0.003
+grasp_orientation_xyzw: [1.0, 0.0, 0.0, 0.0]
+# Amorces de l'IK MoveIt pour approcher sur la même branche de poignet.
+approach_ik_seed_rad:
+  A: [-1.43115, 0.59020, 0.52716, 0.0, 0.06304, -0.13885]
+  B: [-1.76345, 0.61048, 0.42033, 0.0, 0.19015, 0.19345]
+rest_joints_rad: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+shuttle:
+  # Gazebo pose measured for the original Montrac shuttle at slot 1.
+  dock_xyz_yaw: [-14.95, -3.85606, 0.839346, 3.14]
+  # Offset from the center of the visible deck.
+  deck_offset_xy_m: [0.0, 0.0]
+  approach_height_m: 0.175
+  approach_ik_seed_rad: [-3.00145, 0.68829, 2.09261, 0.0, -1.40495, 1.43165]
+io:
+  init: 10133
+  open: 10134
+  close: 10135

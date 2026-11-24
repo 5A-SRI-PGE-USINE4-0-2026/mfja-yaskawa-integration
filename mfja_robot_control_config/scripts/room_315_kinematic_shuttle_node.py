@@ -740,6 +740,7 @@ class ManagedShuttle:
     pose_publisher: object
     pending_set_pose: object | None = None
     pending_spawn: object | None = None
+    removal_requested: bool = False
     last_gazebo_set_pose_time: object | None = None
     gazebo_spawned: bool = False
     deployed: bool = True
@@ -2105,7 +2106,7 @@ class Room315KinematicShuttleNode(Node):
         return f'{self.entity_name_prefix}{index}'
 
     def _request_spawn_if_needed(self, shuttle: ManagedShuttle) -> None:
-        if not shuttle.deployed:
+        if shuttle.removal_requested or not shuttle.deployed:
             return
         if not self.enable_gazebo_spawn:
             return
@@ -2346,7 +2347,7 @@ class Room315KinematicShuttleNode(Node):
         self,
         shuttle: ManagedShuttle,
     ) -> None:
-        if not shuttle.deployed:
+        if shuttle.removal_requested or not shuttle.deployed:
             return
 
         desired_state = self._desired_shuttle_visual_state(shuttle)
@@ -3355,6 +3356,10 @@ class Room315KinematicShuttleNode(Node):
         return 'ENABLE' if cls._normalize_enabled_state(raw_state) else 'DISABLE'
 
     def _apply_shuttle_action(self, shuttle: ManagedShuttle, action: str) -> None:
+        if shuttle.removal_requested:
+            if action != 'REMOVE':
+                raise ValueError(f'Removal already requested for {shuttle.entity_name}.')
+            return
         if action == 'ENABLE':
             self._set_shuttle_enabled(shuttle, True)
             return
@@ -3365,7 +3370,12 @@ class Room315KinematicShuttleNode(Node):
             self._reset_shuttle(shuttle)
             return
         if action == 'REMOVE':
-            self._remove_shuttle(shuttle)
+            if self._shuttle_request_in_flight(shuttle):
+                self._set_shuttle_enabled(shuttle, False)
+                shuttle.removal_requested = True
+                self.get_logger().info(f'Deferred removal for {shuttle.entity_name}.')
+            else:
+                self._remove_shuttle(shuttle)
             return
         raise ValueError(f'Unsupported shuttle action {action!r}.')
 
@@ -3441,6 +3451,23 @@ class Room315KinematicShuttleNode(Node):
             f'({initial_segment}@{initial_s:.3f}).'
         )
 
+    @staticmethod
+    def _shuttle_request_in_flight(shuttle: ManagedShuttle) -> bool:
+        return any(
+            future is not None and not future.done()
+            for future in (shuttle.pending_spawn, shuttle.pending_visual_spawn, shuttle.pending_visual_delete)
+        )
+
+    def _remove_ready_shuttles(self) -> None:
+        for shuttle in tuple(self.shuttles):
+            if not shuttle.removal_requested or self._shuttle_request_in_flight(shuttle):
+                continue
+            shuttle.removal_requested = False
+            try:
+                self._remove_shuttle(shuttle)
+            except ValueError as error:
+                self.get_logger().error(str(error))
+
     def _remove_shuttle(self, shuttle: ManagedShuttle) -> None:
         if shuttle.pending_spawn is not None and not shuttle.pending_spawn.done():
             raise ValueError(
@@ -3449,6 +3476,29 @@ class Room315KinematicShuttleNode(Node):
 
         if self._find_shuttle(shuttle.entity_name) is None:
             return
+
+        # A create response can complete before the next simulation tick has
+        # copied its success into gazebo_spawned. Reconcile it before deciding
+        # whether removing the ROS state also requires deleting a Gazebo model.
+        if shuttle.pending_spawn is not None:
+            try:
+                response = shuttle.pending_spawn.result()
+            except Exception as error:
+                raise ValueError(
+                    f'Cannot confirm spawn status for {shuttle.entity_name}: {error}'
+                ) from error
+            shuttle.gazebo_spawned = bool(response.success)
+            shuttle.pending_spawn = None
+
+        self._process_shuttle_visual_futures(shuttle)
+        if (
+            shuttle.pending_visual_spawn is not None
+            and not shuttle.pending_visual_spawn.done()
+        ):
+            raise ValueError(
+                f'Cannot remove {shuttle.entity_name} while its visual spawn request '
+                'is still in flight; retry after the visual refresh completes.'
+            )
 
         should_delete_entity = shuttle.gazebo_spawned or self._is_preloaded_shuttle_entity(
             shuttle.entity_name
@@ -3898,6 +3948,7 @@ class Room315KinematicShuttleNode(Node):
         self.last_tick = now
         self._update_device_markers()
         self._apply_due_pending_state_updates()
+        self._remove_ready_shuttles()
         self._update_shuttle_visuals()
 
         if not self.shuttles:

@@ -2,6 +2,8 @@
 
 This repository contains the Gazebo Harmonic / ROS 2 Jazzy simulation assets for the MFJA 3rd floor. 
 
+Pour le HC10 droit et la dépose d'un cube sur le Montrac, suivre [l'installation et le démarrage Yaskawa](#simulation-yaskawa-et-pick-and-place-en-salle-315).
+
 ## 📖 General Overview
 
 The simulation environment provides a comprehensive digital twin of the MFJA 3rd floor, featuring multiple work cells, industrial robotic arms (KUKA, Stäubli, Yaskawa), and mobile robots (TIAGo). 
@@ -108,6 +110,129 @@ ros2 topic pub --once /room_315/rails/right/switches/command \
   mfja_rail_interfaces/msg/SwitchCommand \
   "{switches: [{name: 'ALL', state: 'INTERIOR'}]}"
 ```
+
+---
+
+## Simulation Yaskawa et pick-and-place en salle 315
+
+La démonstration utilise le HC10 droit pour prendre un cube de 50 mm sur sa table et le déposer sur la table ou au centre du plateau Montrac. Le mode Montrac représente une navette immobilisée au poste de chargement du slot 1. La circulation d'une navette chargée reste à valider.
+
+### Installation depuis un checkout
+
+Utiliser **Ubuntu 24.04, ROS 2 Jazzy et Gazebo Harmonic**. Une installation graphique est nécessaire pour ouvrir la fenêtre Gazebo. Les tests peuvent tourner sans interface. Configurer d'abord le dépôt APT de ROS 2 en suivant les instructions Jazzy. [Installation de ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html) · [Compatibilité ROS et Gazebo](https://gazebosim.org/docs/harmonic/ros_installation/)
+
+```bash
+sudo apt update
+sudo apt install -y build-essential cmake git ninja-build pkg-config util-linux \
+  python3-colcon-common-extensions python3-rosdep python3-yaml python3-pytest \
+  ros-jazzy-desktop ros-jazzy-ros-gz ros-jazzy-xacro
+
+if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then
+  sudo rosdep init
+fi
+rosdep update
+source /opt/ros/jazzy/setup.bash
+```
+
+Cloner le dépôt et se placer à sa racine. Utiliser une branche qui contient ce README et le dossier `yaskawa/`. Si le checkout est sous `src/` d'un workspace existant, les commandes ci-dessous s'exécutent depuis le checkout et construisent leurs propres overlays.
+
+```bash
+git clone https://github.com/aip-primeca-occitanie/mfja_3rd_floor_gz.git
+cd mfja_3rd_floor_gz
+# Si nécessaire, sélectionner la branche contenant l'intégration Yaskawa.
+rosdep install --from-paths . --ignore-src --rosdistro jazzy -y
+colcon build --symlink-install --base-paths \
+  mfja_3rd_floor_bringup mfja_3rd_floor_description \
+  mfja_rail_interfaces mfja_robot_control_config
+
+./yaskawa/install_deps.bash
+./yaskawa/build.bash
+```
+
+Les quatre paquets MFJA natifs sont installés dans `install/`. `install_deps.bash` utilise les index APT de la machine et extrait les paquets supplémentaires de MoveIt et de `ros2_control` dans `.yaskawa/deps/`. `build.bash` récupère les révisions épinglées dans `sources.tsv`, applique le patch PGE et construit le second overlay dans `.yaskawa/install/`. Le premier build nécessite l'accès aux dépôts du manifeste. Les lanceurs chargent les deux overlays à chaque exécution. [Sources](yaskawa/sources.tsv) · [Patch PGE](yaskawa/patches/PGE.patch)
+
+### Exécution
+
+Pour la dépose sur le Montrac, démarrer la salle dans un premier terminal à la racine du dépôt.
+
+```bash
+./lancer_yaskawa_motoros2.sh salle315 deux shuttle_place:=true
+```
+
+Dans un second terminal, à la même racine, lancer le cycle.
+
+```bash
+./lancer_yaskawa_motoros2.sh pick-place --shuttle
+```
+
+Le cube démarre sur la table. Le bras le serre, le transfère jusqu'au centre du plateau, descend jusqu'à l'appui, ouvre la pince et revient au repos. Pour remettre le cube sur la table, arrêter la salle avec `Ctrl+C` et la relancer avant de rejouer le cycle.
+
+| Usage | Premier terminal | Second terminal |
+| --- | --- | --- |
+| Aller-retour entre les deux stations de la table droite | `./lancer_yaskawa_motoros2.sh salle315 deux pick_place:=true` | `./lancer_yaskawa_motoros2.sh pick-place --cycles 2` |
+| Vérifier uniquement les doigts | `./lancer_yaskawa_motoros2.sh salle315 deux pick_place:=true` | `./lancer_yaskawa_motoros2.sh pick-place --gripper-only` |
+| Salle 315 avec les deux bras et les rails | `./lancer_yaskawa_motoros2.sh salle315 deux` | |
+| HC10 dans un monde vide | `./lancer_yaskawa_motoros2.sh isole hc10` | |
+
+Ajouter `--headless` juste après `deux` ou `hc10` pour exécuter sans fenêtre. Le lanceur utilise le domaine ROS 2 73 par défaut, une partition Gazebo associée et la découverte sur la boucle locale. En cas de changement de `ROS_DOMAIN_ID`, employer la même valeur dans les deux terminaux. Arrêter la simulation précédente avant d'en démarrer une nouvelle.
+
+Le fichier `room315.yaml` règle le cube, les stations de table, la pose du poste Montrac, le décalage par rapport au centre du plateau, les hauteurs d'approche, les amorces de cinématique inverse, la pose de repos et les adresses d'E/S. Avec un fichier personnalisé, passer `pick_config:=/chemin/config.yaml` au lancement et `--config /chemin/config.yaml` à la commande de cycle. [Configuration](yaskawa/pick_place/room315.yaml)
+
+### Quel contrôleur fait bouger le bras ?
+
+```text
+Cycle Python
+  → MoveIt 2 / move_group (cinématique, planification et contrôle des collisions)
+  → /yaskawa_RIGHT/follow_joint_trajectory
+  → mfja_yaskawa_motoros2_sim
+  → /yaskawa_RIGHT/arm_controller/follow_joint_trajectory
+  → JointTrajectoryController (ros2_control, commandes de position)
+  → gz_ros2_control / GazeboSimSystem
+  → six articulations du HC10 dans Gazebo Harmonic
+```
+
+- Le cycle appelle les services MoveIt de cinématique et de planification. Le groupe `DN2P1` reprend la configuration MFJA. KDL résout la cinématique inverse. OMPL planifie l'approche, le transfert vers la navette et le retour au repos. Les services cartésiens calculent les descentes, le levage, le transfert entre stations de table et le retrait. Le TCP `gripper_tcp` est à 118,2 mm de `tool0`. [Lancement MoveIt](yaskawa/moveit_motoros2.launch.py) · [Cycle](yaskawa/pick_place/cycle.py)
+- Le client active le mode trajectoire simulé, puis exécute via MoveIt. `mfja_yaskawa_motoros2_sim` expose les actions et services compatibles MotoROS2, vérifie les limites et les trajectoires de 2 à 200 points, puis les transmet au contrôleur interne. Sur un robot réel, l'application MotoROS2 de Yaskawa tourne dans l'armoire Motoman et dialogue avec un agent micro-ROS. [Patch](yaskawa/patches/PGE.patch) · [MotoROS2 Yaskawa](https://github.com/Yaskawa-Global/motoros2#overview)
+- `arm_controller` charge le plugin `joint_trajectory_controller/JointTrajectoryController` avec une interface de commande en position. Le système matériel simulé `gz_ros2_control` applique ces commandes au modèle Gazebo et retourne les états articulaires. Le HC10DT gauche a la même chaîne dans `/yaskawa_LEFT`. La démo de manipulation utilise le HC10 droit. [Contrôleur de trajectoire ROS 2](https://control.ros.org/jazzy/doc/ros2_controllers/joint_trajectory_controller/doc/userdoc.html)
+- La pince suit une chaîne distincte. `/yaskawa_RIGHT/write_single_io` reçoit une impulsion MotoROS2, le serveur la traduit en consigne Gazebo, puis deux `JointPositionController` déplacent les doigts prismatiques. OT#100 (`10133`) initialise en position ouverte, OT#101 (`10134`) ouvre et OT#102 (`10135`) ferme. Le modèle limite l'effort à 15 N par doigt. [Pince Xacro](yaskawa/pick_place/hc10_gripper.xacro)
+
+### Comment le cycle connaît-il la pose et le contact ?
+
+**Les deux mécanismes sont utilisés.** Gazebo fournit directement les poses des objets simulés et calcule les contacts physiques. `ros_gz_bridge` transporte ces mesures vers ROS 2, où le client prend les décisions du cycle.
+
+| Information | Source dans le simulateur | Usage dans ROS 2 |
+| --- | --- | --- |
+| Pose du cube dans le monde | `PosePublisher` de Gazebo | `/yaskawa_RIGHT/pick/cube_pose` pour viser le cube et mesurer son déplacement. |
+| Pose réelle simulée de la navette | `PosePublisher` de Gazebo | `/yaskawa_RIGHT/pick/shuttle_pose` pour placer la collision dans MoveIt et viser le centre du plateau visible. |
+| Position du bras et des doigts | États articulaires Gazebo et `JointStateBroadcaster` de ROS 2 | `/yaskawa_RIGHT/joint_states` pour les six axes MotoROS2, `/yaskawa_RIGHT/pick/joint_states` pour les doigts et le modèle MoveIt. |
+| Serrage des deux côtés | Deux capteurs virtuels de contact sur les patins | `left_contact` et `right_contact` sous `/yaskawa_RIGHT/pick/`. Le client exige les deux contacts avec le cube avant de le lever. |
+| Appui sur le plateau Montrac | Capteur virtuel de contact sur la collision du cube | `/yaskawa_RIGHT/pick/support_contact`. Le client identifie le contact cube–plateau avant ouverture et le confirme après retrait. |
+
+Il s'agit d'une lecture directe de l'état simulé pour les poses. Une cellule réelle aurait besoin d'un repérage calibré ou d'un système de perception. Le cube reste un corps rigide dans Gazebo. Les contacts et la friction le maintiennent dans la pince, puis le plateau le supporte. L'objet attaché à l'outil dans la scène MoveIt représente la charge à prendre en compte lors du calcul des collisions. Durant les derniers millimètres de la dépose, seule la paire cube–plateau est autorisée à se toucher dans MoveIt. La pince ne s'ouvre que lorsque Gazebo confirme cet appui et que le cube est à moins de 2 mm de sa cible. [Ponts ROS–Gazebo](yaskawa/room_315_motoros2.launch.py) · [Modèles et capteur de support](yaskawa/pick_place/scene.py)
+
+### Vérifications et dépannage
+
+Arrêter la salle avant de lancer ces tests autonomes. Chaque essai démarre sa propre simulation sans fenêtre et écrit ses journaux dans `.yaskawa/log/`.
+
+```bash
+./yaskawa/tests/check.bash salle315 deux
+./yaskawa/tests/check.bash pick-place deux
+./yaskawa/tests/check.bash pick-shuttle deux
+./lancer_yaskawa_motoros2.sh python -m pytest -q yaskawa/tests/test_*.py
+```
+
+La trace de référence du Montrac contient l'étape `supported_before_open` avec le plateau et les deux doigts en contact, puis `release` et `done` avec le cube encore sur le plateau. L'écart horizontal final mesuré est de **0,62 mm**. Aucun mouvement descendant du cube n'a été mesuré pendant l'ouverture. [Trace JSONL](docs/yaskawa-validation/centered-touchdown.jsonl)
+
+| Symptôme | Vérification |
+| --- | --- |
+| Le lanceur demande de construire les paquets natifs ou la pile Yaskawa | Reprendre les deux étapes de build depuis la même racine que celle du lanceur. |
+| Le lanceur indique qu'une simulation est active | Arrêter l'instance précédente, puis attendre la fermeture de Gazebo. |
+| Le cube est déjà sur la navette au démarrage du client | Relancer la salle pour repartir du cube sur la table. |
+| La pince reste fermée pendant la dépose | Vérifier la position du cube et le contact du plateau dans les journaux. Le client garde la pince fermée quand l'appui centré est absent. |
+
+### Fichiers à versionner
+
+L'intégration se trouve dans le lanceur, `yaskawa/`, les adaptations natives de la salle 315 et la trace de validation. Les overlays compilés, les checkouts téléchargés, les journaux et les verrous restent locaux. `git status --short` et `git diff --check` permettent de contrôler le contenu avant de préparer le commit. [Règles Git](.gitignore)
 
 ---
 

@@ -14,7 +14,9 @@ def generate_launch_description():
         'enable_gazebo_set_pose': True,
         'enable_gazebo_spawn': True,
         'enable_gazebo_delete': True,
-        'sync_from_visual_switch_states': True,
+        # Typed rail commands are authoritative. Delayed visual summaries
+        # may describe an earlier command or the other rail's old state.
+        'sync_from_visual_switch_states': False,
         'publish_visual_switch_commands': True,
         'switch_motion_delay_s': LaunchConfiguration('switch_motion_delay_s'),
         'stopper_motion_delay_s': LaunchConfiguration('stopper_motion_delay_s'),
