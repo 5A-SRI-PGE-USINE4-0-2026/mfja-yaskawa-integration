@@ -104,10 +104,27 @@ system") and a single controllers file for every mode, right arm unless stated:
 | `execute_trajectory.py` of `mfja_ros2_yaskawa` (trajectory mode), both arms | Passed |
 | Arms while `arm_controller` is inactive | Held still |
 
+## MoveIt and mode rules in simulation, 26/11/2026 (development laptop)
+
+Mock (`publish_robot_tf:=false` with MoveIt) and Gazebo, right arm unless stated:
+
+| Check | Result |
+|---|---|
+| MoveIt (`yaskawa_moveit.launch.py`) on the mock, point-queue mode, scaling 0.10: Plan, then Execute | Passed: executed through `arm_controller`, status SUCCEEDED |
+| `execute_trajectory.py` of `mfja_ros2_yaskawa` (trajectory mode), both arms, Gazebo | Passed (lead-in and main trajectory on each arm) |
+| `arm_controller` during `execute_trajectory.py` | Active only between the script's `start_traj_mode` and `stop_traj_mode` |
+| `move_joint.py`, joint 1 (0.3 and 0.1 rad) and joint 6 (0.1 and 0.2 rad), mock and Gazebo | Passed, back at 0.0000 rad |
+| `move_joint.py`, left arm, joint 1, 0.5 rad in 2 s, 2.5 s, 3 s | Refused before sending at 2 s and 2.5 s (peak 0.393 and 0.314 rad/s); passed at 3 s (0.262 rad/s) |
+| `move_joint.py` after deactivating `arm_controller` | Goal rejected |
+| `move_joint.py` on the left arm, point-queue mode started on the right arm only | Goal rejected: the start-up is per arm |
+| `start_traj_mode` while point-queue mode is active | Refused: 114, "Another trajectory mode is already active" |
+| `start_point_queue_mode` again in point-queue mode | 1 READY, nothing changed |
+
 ## Next
 
-1. Real right arm: regression with the shared configuration, a real emergency stop followed by the recovery
-   sequence, an emergency stop during motion, a motion of several joints at once, an endurance run.
+1. Real right arm: regression with the shared configuration, MoveIt Plan and Execute through `arm_controller`,
+   a real emergency stop followed by the recovery sequence, an emergency stop during motion, a motion of
+   several joints at once, an endurance run.
 2. The same tests on the left arm.
 3. Watch the call failure rate during motion; read the cause of the point refused by MotoROS2.
 4. Simulation: the gripper fingers in Gazebo (the gripper interfaces are already those of the real arm).

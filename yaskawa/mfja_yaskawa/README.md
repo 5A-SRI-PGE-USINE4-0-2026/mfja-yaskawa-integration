@@ -216,7 +216,7 @@ joint 3 values only fit the range of the matching arm.
 launch, because this MoveIt launch runs on wall-clock time, and let MoveIt publish the TF:
 
 ```bash
-colcon build --symlink-install --packages-up-to motoman_hc10_moveit_config motoman_hc10_support
+colcon build --symlink-install --packages-up-to motoman_hc10_moveit_config motoman_hc10_support --packages-skip mfja_motoman_hc10
 ros2 launch mfja_yaskawa_bringup yaskawa_mock.launch.py robot_model:=hc10 publish_robot_tf:=false
 ros2 launch motoman_hc10_moveit_config demo_mfja.launch.py robot:=right hardware:=real
 ```
@@ -329,6 +329,17 @@ this launch runs by its path in a normal terminal, while the arm runs in a `pge_
 3. In the MotionPlanning panel: velocity and acceleration scaling at 0.10; a small change of one joint in the
    Joints tab; Plan, check the preview, Execute.
 4. Stop as above (deactivate `arm_controller`, Ctrl+C the arm launch, `stop_traj_mode`).
+
+In simulation, use the mock rather than Gazebo (this launch runs on wall-clock time) and leave the TF to the
+MoveIt launch. MoveIt and `motoman_hc10_moveit_config` are needed, built as in
+[Using the real-robot tools against the simulation](#using-the-real-robot-tools-against-the-simulation):
+
+```bash
+ros2 launch mfja_yaskawa_bringup yaskawa_mock.launch.py robot_model:=hc10 publish_robot_tf:=false
+ros2 service call /yaskawa_RIGHT/start_point_queue_mode motoros2_interfaces/srv/StartPointQueueMode {}
+ros2 control switch_controllers -c /yaskawa_RIGHT/controller_manager --activate arm_controller
+ros2 launch mfja_yaskawa_bringup yaskawa_moveit.launch.py robot:=right
+```
 
 ### Gripper
 
