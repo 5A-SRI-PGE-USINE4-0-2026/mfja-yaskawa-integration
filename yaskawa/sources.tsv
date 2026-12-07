@@ -1,4 +1,4 @@
-PGE https://github.com/mbedeniel/PGE.git ccb373a6626497b06822d6581109070a8acaa099 yaskawa
+PGE https://github.com/mbedeniel/PGE.git 2bb241f0e3b31ac9f0e25134b2ae7da93c1cf6c9 yaskawa
 motoros2_interfaces https://github.com/Yaskawa-Global/motoros2_interfaces.git 24a63cf8a7a582c9fa6744507d605415462c9c17 .
 industrial_core https://github.com/ros-industrial/industrial_core.git d547cdcfdaf3bc0d46325215b8219b0a190c8e6c industrial_msgs
 mfja_ros2_yaskawa https://github.com/aip-primeca-occitanie/mfja_ros2_yaskawa.git 3e158ba4e0c780c62f91a80f6f4b4d5de2b245ae .

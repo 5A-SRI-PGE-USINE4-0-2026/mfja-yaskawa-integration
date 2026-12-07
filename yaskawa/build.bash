@@ -15,20 +15,26 @@ while read -r mfja_name mfja_url mfja_revision mfja_subdir; do
   fi
   mfja_source="$mfja_state/sources/$mfja_source_id"
   if [[ ! -d "$mfja_source" ]]; then
-    mfja_repo="${MFJA_SOURCE_CACHE:-}/$mfja_name"
-    if [[ -z "${MFJA_SOURCE_CACHE:-}" ]] ||
-        ! git -C "$mfja_repo" cat-file -e "$mfja_revision^{commit}" 2>/dev/null; then
-      mfja_repo="$mfja_state/checkouts/$mfja_name"
-      git init -q "$mfja_repo"
-      if ! git -C "$mfja_repo" cat-file -e "$mfja_revision^{commit}" 2>/dev/null; then
-        GIT_TERMINAL_PROMPT=0 git -C "$mfja_repo" fetch --depth=1 "$mfja_url" "$mfja_revision"
-      fi
-    fi
     mfja_stage="$(mktemp -d "$mfja_state/sources/$mfja_name.XXXXXX")"
-    if [[ "$mfja_subdir" == . ]]; then
-      git -C "$mfja_repo" archive "$mfja_revision" | tar -x -C "$mfja_stage"
+    if [[ "$mfja_name" == PGE ]]; then
+      # Use the complete upstream snapshot. Only the build copy receives the simulation patch.
+      mfja_vendor="$(cd -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../vendor/PGE" && pwd)"
+      cp -a "$mfja_vendor/." "$mfja_stage/"
     else
-      git -C "$mfja_repo" archive "$mfja_revision" "$mfja_subdir" | tar -x -C "$mfja_stage"
+      mfja_repo="${MFJA_SOURCE_CACHE:-}/$mfja_name"
+      if [[ -z "${MFJA_SOURCE_CACHE:-}" ]] ||
+          ! git -C "$mfja_repo" cat-file -e "$mfja_revision^{commit}" 2>/dev/null; then
+        mfja_repo="$mfja_state/checkouts/$mfja_name"
+        git init -q "$mfja_repo"
+        if ! git -C "$mfja_repo" cat-file -e "$mfja_revision^{commit}" 2>/dev/null; then
+          GIT_TERMINAL_PROMPT=0 git -C "$mfja_repo" fetch --depth=1 "$mfja_url" "$mfja_revision"
+        fi
+      fi
+      if [[ "$mfja_subdir" == . ]]; then
+        git -C "$mfja_repo" archive "$mfja_revision" | tar -x -C "$mfja_stage"
+      else
+        git -C "$mfja_repo" archive "$mfja_revision" "$mfja_subdir" | tar -x -C "$mfja_stage"
+      fi
     fi
     if [[ -f "$mfja_patch" ]]; then
       git -C "$mfja_stage" apply "$mfja_patch"

@@ -1,22 +1,8 @@
-diff --git a/yaskawa/mfja_yaskawa_bringup/config/yaskawa_controllers.yaml b/yaskawa/mfja_yaskawa_bringup/config/yaskawa_controllers.yaml
-index ab36d98..fc28e0b 100644
---- a/yaskawa/mfja_yaskawa_bringup/config/yaskawa_controllers.yaml
-+++ b/yaskawa/mfja_yaskawa_bringup/config/yaskawa_controllers.yaml
-@@ -32,3 +32,9 @@
-     constraints:
-       stopped_velocity_tolerance: 0.01
-       goal_time: 0.5
-+      joint_1: {goal: 0.01}
-+      joint_2: {goal: 0.01}
-+      joint_3: {goal: 0.01}
-+      joint_4: {goal: 0.01}
-+      joint_5: {goal: 0.01}
-+      joint_6: {goal: 0.01}
 diff --git a/yaskawa/mfja_yaskawa_bringup/launch/yaskawa_mock.launch.py b/yaskawa/mfja_yaskawa_bringup/launch/yaskawa_mock.launch.py
-index 8ff0b5c..a35c7dd 100644
+index 68ad34e..7639b0f 100644
 --- a/yaskawa/mfja_yaskawa_bringup/launch/yaskawa_mock.launch.py
 +++ b/yaskawa/mfja_yaskawa_bringup/launch/yaskawa_mock.launch.py
-@@ -82,7 +82,7 @@ def _launch_setup(context):
+@@ -98,7 +98,7 @@ def _launch_setup(context):
              parameters=[
                  os.path.join(get_package_share_directory('mfja_yaskawa_motoros2_sim'),
                               'config', 'motoros2_sim.yaml'),
@@ -26,10 +12,10 @@ index 8ff0b5c..a35c7dd 100644
          ))
      return actions
 diff --git a/yaskawa/mfja_yaskawa_description/gazebo/yaskawa_gazebo.urdf.xacro b/yaskawa/mfja_yaskawa_description/gazebo/yaskawa_gazebo.urdf.xacro
-index 71e8610..e1c8241 100644
+index 8dae07a..179b450 100644
 --- a/yaskawa/mfja_yaskawa_description/gazebo/yaskawa_gazebo.urdf.xacro
 +++ b/yaskawa/mfja_yaskawa_description/gazebo/yaskawa_gazebo.urdf.xacro
-@@ -25,6 +25,8 @@
+@@ -31,6 +31,8 @@
            </ros>
          </xacro:if>
        </plugin>
@@ -39,27 +25,27 @@ index 71e8610..e1c8241 100644
    </xacro:macro>
  </robot>
 diff --git a/yaskawa/mfja_yaskawa_description/robots/hc10_robot.urdf.xacro b/yaskawa/mfja_yaskawa_description/robots/hc10_robot.urdf.xacro
-index ba661b1..58c9a59 100644
+index d726c33..d622f6f 100644
 --- a/yaskawa/mfja_yaskawa_description/robots/hc10_robot.urdf.xacro
 +++ b/yaskawa/mfja_yaskawa_description/robots/hc10_robot.urdf.xacro
-@@ -18,6 +18,7 @@
+@@ -21,6 +21,7 @@
    <xacro:arg name="initial_positions_file"
               default="$(find mfja_yaskawa_description)/config/initial_positions.yaml"/>
    <xacro:arg name="prefix" default=""/>
 +  <xacro:arg name="gripper_description_file" default=""/>
- 
+
    <xacro:include filename="$(find mfja_yaskawa_description)/urdf/hc10_macro.xacro"/>
    <xacro:include filename="$(find mfja_yaskawa_description)/urdf/yaskawa_control.xacro"/>
-@@ -31,6 +32,11 @@
+@@ -34,6 +35,11 @@
    </joint>
- 
+
    <xacro:motoman_hc10 prefix="$(arg prefix)" color="blue"/>
 +  <xacro:property name="gripper_file" value="$(arg gripper_description_file)"/>
 +  <xacro:if value="${gripper_file != ''}">
 +    <xacro:include filename="$(arg gripper_description_file)"/>
 +    <xacro:mfja_hc10_gripper simulated="$(arg gz_sim)"/>
 +  </xacro:if>
- 
+
    <xacro:yaskawa_control name="yaskawa_hc10" prefix="$(arg prefix)"
                           gz_sim="$(arg gz_sim)"
 diff --git a/yaskawa/mfja_yaskawa_gazebo/config/left_room_315_initial_positions.yaml b/yaskawa/mfja_yaskawa_gazebo/config/left_room_315_initial_positions.yaml
@@ -101,10 +87,10 @@ index 456c835..267e049 100644
 +    room_315_pose: {x: -15.1622, y: -3.0, z: 0.633, yaw: 1.57}
      standalone_pose: {x: 0.0, y: -1.0, z: 0.0, yaw: 0.0}
 diff --git a/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_gazebo.launch.py b/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_gazebo.launch.py
-index bca7633..a0dc29b 100644
+index 4cc4307..2526bc8 100644
 --- a/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_gazebo.launch.py
 +++ b/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_gazebo.launch.py
-@@ -74,6 +74,9 @@ def _launch_setup(context):
+@@ -76,6 +76,9 @@ def _launch_setup(context):
      for side in selected:
          robot = cell[side]
          pose = robot[f'{poses}_pose']
@@ -114,18 +100,19 @@ index bca7633..a0dc29b 100644
          actions.append(IncludeLaunchDescription(
              PythonLaunchDescriptionSource(spawn_launch),
              launch_arguments={
-@@ -84,7 +87,10 @@ def _launch_setup(context):
+@@ -86,8 +89,11 @@ def _launch_setup(context):
                  'y': str(pose['y']),
                  'z': str(pose['z']),
                  'yaw': str(pose['yaw']),
 +                'initial_positions_file': initial_positions or '',
                  'motoros2_sim': arg('motoros2_sim'),
+                 'activate_arm_controller': arg('activate_arm_controller'),
 +                'gripper_description_file': arg('right_gripper_description_file') if side == 'right' else '',
 +                'gripper_io_addresses': arg('right_gripper_io_addresses'),
                  'publish_robot_tf': arg('publish_robot_tf'),
              }.items(),
          ))
-@@ -106,6 +112,8 @@ def generate_launch_description():
+@@ -109,6 +115,8 @@ def generate_launch_description():
                                            'Full floor: mfja_3rd_floor.'),
          DeclareLaunchArgument('gz_partition', default_value='',
                                description='Gazebo partition; must match the running world.'),
@@ -135,19 +122,19 @@ index bca7633..a0dc29b 100644
                                description='standalone or room_315 (default depends on start_gazebo).'),
          DeclareLaunchArgument('motoros2_sim', default_value='true',
 diff --git a/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py b/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py
-index 5eb5e8c..995aa0e 100644
+index e8dd844..4723417 100644
 --- a/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py
 +++ b/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py
-@@ -11,6 +11,7 @@ Can be included several times with different namespaces (several arms in one wor
+@@ -16,6 +16,7 @@ real arms.
  """
- 
+
  import os
 +from xml.etree import ElementTree as ET
- 
+
  import xacro
  from ament_index_python.packages import get_package_share_directory
-@@ -40,25 +41,51 @@ def _launch_setup(context):
- 
+@@ -45,25 +46,51 @@ def _launch_setup(context):
+
      controllers_file = arg('controller_params_file') or os.path.join(
          get_package_share_directory('mfja_yaskawa_bringup'), 'config', 'yaskawa_controllers.yaml')
 +    mappings = {
@@ -180,7 +167,7 @@ index 5eb5e8c..995aa0e 100644
 -        },
 +        mappings=mappings,
      ).toxml()
- 
+
 +    # Gazebo receives the base pose from create. Publish that same pose in TF
 +    # without adding the transform to the entity description a second time.
 +    tf_description = ET.fromstring(robot_description)
@@ -197,16 +184,16 @@ index 5eb5e8c..995aa0e 100644
 +        parameters=[{'robot_description': ET.tostring(tf_description, encoding='unicode'),
 +                     'use_sim_time': True}],
          # publish_robot_tf:=false leaves <ns>/tf to another publisher (e.g. a MoveIt launch).
--        remappings=[('/tf', 'tf'), ('/tf_static', 'tf_static')] if _as_bool(arg('publish_robot_tf'))
--        else [('/tf', 'sim_tf'), ('/tf_static', 'sim_tf_static')],
+-        remappings=[('joint_states', 'joint_state_broadcaster/joint_states')] + ([('/tf', 'tf'), ('/tf_static', 'tf_static')]
+-        if _as_bool(arg('publish_robot_tf')) else [('/tf', 'sim_tf'), ('/tf_static', 'sim_tf_static')]),
 +        remappings=(
 +            [('/tf', 'tf'), ('/tf_static', 'tf_static')] if _as_bool(arg('publish_robot_tf'))
 +            else [('/tf', 'sim_tf'), ('/tf_static', 'sim_tf_static')]
-+        ) + ([('joint_states', 'pick/joint_states')] if gripper_file else []),
++        ) + [('joint_states', 'pick/joint_states' if gripper_file else 'joint_state_broadcaster/joint_states')],
      )
      spawn = Node(
          package='ros_gz_sim',
-@@ -98,7 +125,7 @@ def _launch_setup(context):
+@@ -112,7 +139,7 @@ def _launch_setup(context):
              parameters=[
                  os.path.join(get_package_share_directory('mfja_yaskawa_motoros2_sim'),
                               'config', 'motoros2_sim.yaml'),
@@ -215,8 +202,8 @@ index 5eb5e8c..995aa0e 100644
              ],
          ))
      return actions
-@@ -117,6 +144,10 @@ def generate_launch_description():
-                               description='Start the MotoROS2 interface imitation.'),
+@@ -134,6 +161,10 @@ def generate_launch_description():
+                                           'the real arms (see start_traj_mode, start_point_queue_mode).'),
          DeclareLaunchArgument('publish_robot_tf', default_value='true',
                                description='false: publish the simulated TF on <ns>/sim_tf instead of <ns>/tf.'),
 +        DeclareLaunchArgument('gripper_description_file', default_value=''),
@@ -226,23 +213,11 @@ index 5eb5e8c..995aa0e 100644
          DeclareLaunchArgument('controller_params_file', default_value='',
                                description='Default: mfja_yaskawa_bringup/config/yaskawa_controllers.yaml'),
          OpaqueFunction(function=_launch_setup),
-diff --git a/yaskawa/mfja_yaskawa_motoros2_sim/config/motoros2_sim.yaml b/yaskawa/mfja_yaskawa_motoros2_sim/config/motoros2_sim.yaml
-index 8191fa0..8cf067e 100644
---- a/yaskawa/mfja_yaskawa_motoros2_sim/config/motoros2_sim.yaml
-+++ b/yaskawa/mfja_yaskawa_motoros2_sim/config/motoros2_sim.yaml
-@@ -7,7 +7,6 @@
-     max_points: 200
-     # Maximum difference (rad) between the first trajectory point and the current position.
-     start_tolerance: 0.01
--    check_goals: true
-     status_rate: 10.0
-     # Gripper requests watched by the background job of each controller:
-     # OT#100 init, OT#101 open, OT#102 close. Addresses computed with the
 diff --git a/yaskawa/mfja_yaskawa_motoros2_sim/mfja_yaskawa_motoros2_sim/motoros2_sim_node.py b/yaskawa/mfja_yaskawa_motoros2_sim/mfja_yaskawa_motoros2_sim/motoros2_sim_node.py
-index 2efb517..9169ace 100644
+index 6745190..1503067 100644
 --- a/yaskawa/mfja_yaskawa_motoros2_sim/mfja_yaskawa_motoros2_sim/motoros2_sim_node.py
 +++ b/yaskawa/mfja_yaskawa_motoros2_sim/mfja_yaskawa_motoros2_sim/motoros2_sim_node.py
-@@ -31,9 +31,11 @@ from motoros2_interfaces.srv import (
+@@ -53,9 +53,11 @@ from motoros2_interfaces.srv import (
  )
  from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
  from rclpy.callback_groups import ReentrantCallbackGroup
@@ -254,23 +229,26 @@ index 2efb517..9169ace 100644
 +from std_msgs.msg import Float64
  from std_srvs.srv import Trigger
  from action_msgs.msg import GoalStatus
- 
-@@ -48,8 +50,9 @@ class MotoROS2Sim(Node):
+
+@@ -77,11 +79,13 @@ class MotoROS2Sim(Node):
          self.declare_parameter('controller_action', 'arm_controller/follow_joint_trajectory')
          self.declare_parameter('max_points', 200)
          self.declare_parameter('start_tolerance', 0.01)
 -        self.declare_parameter('check_goals', True)
 +        self.declare_parameter('robot_description', '')
          self.declare_parameter('status_rate', 10.0)
+         self.declare_parameter('controller_name', 'arm_controller')
+         self.declare_parameter('controller_manager', 'controller_manager')
+         self.declare_parameter('activate_controller_in_traj_mode', True)
 +        self.declare_parameter('gripper_command_topic', '')
++        self.declare_parameter('check_goals', True)
          self.declare_parameter('gripper_init_address', 10133)   # OT#100, to confirm on the pendant
          self.declare_parameter('gripper_open_address', 10134)   # OT#101
          self.declare_parameter('gripper_close_address', 10135)  # OT#102
-@@ -57,7 +60,11 @@ class MotoROS2Sim(Node):
-         self._joints = list(self.get_parameter('joint_names').value)
-         self._max_points = int(self.get_parameter('max_points').value)
-         self._start_tolerance = float(self.get_parameter('start_tolerance').value)
--        self._check_goals = bool(self.get_parameter('check_goals').value)
+@@ -94,6 +98,11 @@ class MotoROS2Sim(Node):
+         controller_manager = self.get_parameter('controller_manager').value.rstrip('/')
+         self._traj_mode_activates = bool(
+             self.get_parameter('activate_controller_in_traj_mode').value)
 +        self._limits = checks.joint_limits_from_urdf(
 +            self.get_parameter('robot_description').value, self._joints)
 +        self._active_goal_id = None
@@ -279,15 +257,15 @@ index 2efb517..9169ace 100644
          self._gripper = {
              int(self.get_parameter('gripper_init_address').value): 'init',
              int(self.get_parameter('gripper_open_address').value): 'open',
-@@ -70,6 +77,7 @@ class MotoROS2Sim(Node):
+@@ -107,6 +116,7 @@ class MotoROS2Sim(Node):
          self._error_codes = []
          self._in_motion = False
          self._positions = {}
 +        self._positions_updated = None
          self._io = {}
          self._active_client_goal = None
- 
-@@ -107,8 +115,15 @@ class MotoROS2Sim(Node):
+
+@@ -152,10 +162,17 @@ class MotoROS2Sim(Node):
      # ----------------------------------------------------------------- state
      def _on_joint_states(self, msg):
          with self._lock:
@@ -295,27 +273,19 @@ index 2efb517..9169ace 100644
 -                self._positions[name] = position
 +            self._positions = dict(zip(msg.name, msg.position))
 +            self._positions_updated = self.get_clock().now()
-+
+         self._joint_states_pub.publish(msg)
+
 +    def _state_ready(self):
 +        return (
 +            self._positions_updated is not None
 +            and 0 <= (self.get_clock().now() - self._positions_updated).nanoseconds <= 1_000_000_000
 +            and all(name in self._positions for name in self._joints)
 +        )
- 
++
      def _publish_status(self):
          def tri(value):
-@@ -132,6 +147,9 @@ class MotoROS2Sim(Node):
-             if self._in_error:
-                 code = MotionReadyEnum.NOT_READY_ERROR
-                 message = 'The controller has an active Error (simulated). Call reset_error.'
-+            elif not self._state_ready() or not self._client.server_is_ready():
-+                code = MotionReadyEnum.NOT_READY_UNSPECIFIED
-+                message = 'The simulated controller or its joint states are not ready.'
-             else:
-                 self._traj_mode = True
-                 code, message = MotionReadyEnum.READY, 'Ready'
-@@ -187,24 +205,30 @@ class MotoROS2Sim(Node):
+             return TriState(val=TriState.TRUE if value else TriState.FALSE)
+@@ -305,24 +322,30 @@ class MotoROS2Sim(Node):
              self._io[request.address] = request.value
          action = self._gripper.get(request.address)
          if action and request.value == 1:
@@ -329,7 +299,7 @@ index 2efb517..9169ace 100644
          response.message = IoResultCodes.OK_STR
          response.success = True
          return response
- 
+
      # ---------------------------------------------------------------- action
 -    def _cancel(self, _goal_handle):
 -        client_goal = self._active_client_goal
@@ -341,7 +311,7 @@ index 2efb517..9169ace 100644
          if client_goal is not None:
              client_goal.cancel_goal_async()
          return CancelResponse.ACCEPT
- 
+
      def _abort(self, goal_handle, code, message):
          self.get_logger().warning(f'Trajectory refused: {message} (error_code {code})')
 -        goal_handle.abort()
@@ -352,19 +322,21 @@ index 2efb517..9169ace 100644
          result = FollowJointTrajectory.Result()
          result.error_code = code
          result.error_string = message
-@@ -213,38 +237,35 @@ class MotoROS2Sim(Node):
-     async def _execute(self, goal_handle):
+@@ -332,40 +355,38 @@ class MotoROS2Sim(Node):
          trajectory = goal_handle.request.trajectory
          with self._lock:
--            traj_mode, in_motion = self._traj_mode, self._in_motion
+             mode, in_motion = self._mode, self._in_motion
 -            positions = dict(self._positions)
+-        refusal = mm.goal_refusal(mode)
+-        if refusal == mm.NOT_READY_SERVO_OFF:
+-            return self._abort(goal_handle, checks.motoros2_error_code(refusal),
+-                               MotionReadyEnum.NOT_READY_SERVO_OFF_STR)
+-        if refusal == mm.INIT_TRAJ_WRONG_MODE:
+-            return self._abort(goal_handle, checks.motoros2_error_code(refusal),
+-                               InitTrajEnum.INIT_TRAJ_WRONG_MODE_STR)
 -        if in_motion:
 -            return self._abort(goal_handle, checks.motoros2_error_code(
 -                checks.INIT_TRAJ_ALREADY_IN_MOTION), 'Already running a trajectory.')
--        if not traj_mode:
--            return self._abort(goal_handle, checks.motoros2_error_code(
--                MotionReadyEnum.NOT_READY_SERVO_OFF),
--                'Servo power is OFF. Please call start_traj_mode.')
 -        if self._check_goals:
 -            code, message = checks.check_trajectory(
 -                trajectory.joint_names, trajectory.points, self._joints,
@@ -376,23 +348,18 @@ index 2efb517..9169ace 100644
 -            return self._abort(goal_handle, checks.motoros2_error_code(
 -                MotionReadyEnum.NOT_READY_UNSPECIFIED),
 -                'The simulated trajectory controller is not available.')
--
--        # MotoROS2 starts a trajectory as soon as it is received: of the goal fields, only
--        # goal_tolerance and goal_time_tolerance are used, header.stamp is ignored. The
--        # joint_trajectory_controller would instead wait until header.stamp, which clients
--        # written for the real robot fill with wall-clock time, far ahead of simulated time.
--        request = goal_handle.request
--        request.trajectory.header.stamp.sec = 0
--        request.trajectory.header.stamp.nanosec = 0
-+            if self._in_motion:
++            refusal = mm.goal_refusal(mode)
++            code, message = (checks.INIT_TRAJ_OK if refusal is None else refusal), ''
++            if code == mm.NOT_READY_SERVO_OFF:
++                message = MotionReadyEnum.NOT_READY_SERVO_OFF_STR
++            elif code == mm.INIT_TRAJ_WRONG_MODE:
++                message = InitTrajEnum.INIT_TRAJ_WRONG_MODE_STR
++            elif in_motion:
 +                code, message = checks.INIT_TRAJ_ALREADY_IN_MOTION, 'Already running a trajectory.'
-+            elif not self._traj_mode:
-+                code = MotionReadyEnum.NOT_READY_SERVO_OFF
-+                message = 'Servo power is OFF. Please call start_traj_mode.'
 +            elif not self._state_ready() or not self._client.server_is_ready():
 +                code = MotionReadyEnum.NOT_READY_UNSPECIFIED
 +                message = 'The simulated controller or its joint states are not ready.'
-+            else:
++            elif self._check_goals:
 +                code, message = checks.check_trajectory(
 +                    trajectory.joint_names, trajectory.points, self._joints,
 +                    self._positions, self._max_points, self._start_tolerance,
@@ -403,7 +370,15 @@ index 2efb517..9169ace 100644
 +        if code != checks.INIT_TRAJ_OK:
 +            error_code = code if code < 0 else checks.motoros2_error_code(code)
 +            return self._abort(goal_handle, error_code, message)
- 
+
+-        # MotoROS2 starts a trajectory as soon as it is received: of the goal fields, only
+-        # goal_tolerance and goal_time_tolerance are used, header.stamp is ignored. The
+-        # joint_trajectory_controller would instead wait until header.stamp, which clients
+-        # written for the real robot fill with wall-clock time, far ahead of simulated time.
+-        request = goal_handle.request
+-        request.trajectory.header.stamp.sec = 0
+-        request.trajectory.header.stamp.nanosec = 0
+-
 -        with self._lock:
 -            self._in_motion = True
          try:
@@ -418,7 +393,7 @@ index 2efb517..9169ace 100644
              client_goal = await self._client.send_goal_async(
                  request,
                  feedback_callback=lambda fb: goal_handle.publish_feedback(fb.feedback))
-@@ -252,22 +273,28 @@ class MotoROS2Sim(Node):
+@@ -373,22 +394,28 @@ class MotoROS2Sim(Node):
                  return self._abort(goal_handle, checks.motoros2_error_code(
                      MotionReadyEnum.NOT_READY_UNSPECIFIED),
                      'The simulated trajectory controller rejected the goal.')
@@ -445,7 +420,7 @@ index 2efb517..9169ace 100644
 +                self._active_client_goal = None
 +                self._active_goal_id = None
                  self._in_motion = False
- 
+
 -        result = response.result
 -        if response.status == GoalStatus.STATUS_SUCCEEDED and result.error_code == 0:
 -            goal_handle.succeed()
@@ -455,10 +430,10 @@ index 2efb517..9169ace 100644
 -            goal_handle.abort()
 -        return result
 -
- 
+
  def main(args=None):
      rclpy.init(args=args)
-@@ -276,9 +303,13 @@ def main(args=None):
+@@ -397,9 +424,13 @@ def main(args=None):
      executor.add_node(node)
      try:
          executor.spin()
@@ -479,10 +454,10 @@ index 8e223dd..637c553 100644
 +++ b/yaskawa/mfja_yaskawa_motoros2_sim/mfja_yaskawa_motoros2_sim/trajectory_checks.py
 @@ -6,12 +6,14 @@ MotoROS2 reports them in the action result as error_code = -(100000 + code)
  """
- 
+
  import math
 +import xml.etree.ElementTree as ET
- 
+
  INIT_TRAJ_OK = 0
  INIT_TRAJ_TOO_SMALL = 201
  INIT_TRAJ_TOO_BIG = 202
@@ -495,7 +470,7 @@ index 8e223dd..637c553 100644
 @@ -19,6 +21,47 @@ INIT_TRAJ_WRONG_NUMBER_OF_POSITIONS = 211
  INIT_TRAJ_WRONG_NUMBER_OF_VELOCITIES = 212
  INIT_TRAJ_INVALID_ENDING_VELOCITY = 213
- 
+
 +
 +def joint_limits_from_urdf(description, joint_names):
 +    """Use the limits of the arm that was actually spawned."""
@@ -538,16 +513,16 @@ index 8e223dd..637c553 100644
 +
 +
  ROS_INVALID_GOAL = -1
- 
- 
+
+
 @@ -35,7 +78,7 @@ def _seconds(duration):
- 
- 
+
+
  def check_trajectory(joint_names, points, expected_joints, current_positions=None,
 -                     max_points=200, start_tolerance=0.01, end_velocity_tolerance=1e-4):
 +                     max_points=200, start_tolerance=0.01, end_velocity_tolerance=1e-4, limits=None):
      """Return (code, message). code == INIT_TRAJ_OK when the goal would be accepted.
- 
+
      joint_names        joint names of the trajectory
 @@ -51,7 +94,7 @@ def check_trajectory(joint_names, points, expected_joints, current_positions=Non
      unknown = [name for name in joint_names if name not in expected_joints]
@@ -556,7 +531,7 @@ index 8e223dd..637c553 100644
 -    if len(set(joint_names)) != len(expected_joints):
 +    if len(joint_names) != len(expected_joints) or len(set(joint_names)) != len(expected_joints):
          return INIT_TRAJ_INCOMPLETE_JOINTLIST, 'Trajectory must contain data for all joints.'
- 
+
      n_joints = len(joint_names)
 @@ -64,9 +107,33 @@ def check_trajectory(joint_names, points, expected_joints, current_positions=Non
              return INIT_TRAJ_WRONG_NUMBER_OF_VELOCITIES, (
@@ -592,7 +567,7 @@ index 8e223dd..637c553 100644
 +                if code != INIT_TRAJ_OK:
 +                    return code, f'Segment {index - 1}–{index}: {name} exceeds the URDF limits.'
          previous_time = time
- 
+
      if any(abs(v) > end_velocity_tolerance for v in points[-1].velocities):
 @@ -76,7 +143,7 @@ def check_trajectory(joint_names, points, expected_joints, current_positions=Non
          for name, position in zip(joint_names, points[0].positions):
@@ -604,14 +579,14 @@ index 8e223dd..637c553 100644
                  return INIT_TRAJ_INVALID_STARTING_POS, (
                      f'The first point must match the current position ({name}: '
 diff --git a/yaskawa/mfja_yaskawa_motoros2_sim/package.xml b/yaskawa/mfja_yaskawa_motoros2_sim/package.xml
-index ae97a52..66c3b2f 100644
+index 0e80fb8..6e0ca8a 100644
 --- a/yaskawa/mfja_yaskawa_motoros2_sim/package.xml
 +++ b/yaskawa/mfja_yaskawa_motoros2_sim/package.xml
-@@ -17,6 +17,7 @@
+@@ -18,6 +18,7 @@
    <exec_depend>motoros2_interfaces</exec_depend>
    <exec_depend>rclpy</exec_depend>
    <exec_depend>sensor_msgs</exec_depend>
 +  <exec_depend>std_msgs</exec_depend>
    <exec_depend>std_srvs</exec_depend>
- 
+
    <test_depend>python3-pytest</test_depend>

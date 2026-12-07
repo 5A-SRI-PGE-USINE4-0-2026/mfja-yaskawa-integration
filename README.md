@@ -47,7 +47,11 @@ cd "$MFJA_WS"
 source /opt/ros/jazzy/setup.bash
 
 # Install dependencies defined in package.xml files
-rosdep install --from-paths src/mfja_3rd_floor_gz -y --ignore-src --rosdistro jazzy
+rosdep install -y --ignore-src --rosdistro jazzy --from-paths \
+  src/mfja_3rd_floor_gz/mfja_3rd_floor_bringup \
+  src/mfja_3rd_floor_gz/mfja_3rd_floor_description \
+  src/mfja_3rd_floor_gz/mfja_rail_interfaces \
+  src/mfja_3rd_floor_gz/mfja_robot_control_config
 
 # Build the workspace
 colcon build --symlink-install --base-paths src/mfja_3rd_floor_gz
@@ -140,7 +144,9 @@ Cloner le dépôt et se placer à sa racine. Utiliser une branche qui contient c
 git clone https://github.com/aip-primeca-occitanie/mfja_3rd_floor_gz.git
 cd mfja_3rd_floor_gz
 # Si nécessaire, sélectionner la branche contenant l'intégration Yaskawa.
-rosdep install --from-paths . --ignore-src --rosdistro jazzy -y
+rosdep install -y --ignore-src --rosdistro jazzy --from-paths \
+  mfja_3rd_floor_bringup mfja_3rd_floor_description \
+  mfja_rail_interfaces mfja_robot_control_config
 colcon build --symlink-install --base-paths \
   mfja_3rd_floor_bringup mfja_3rd_floor_description \
   mfja_rail_interfaces mfja_robot_control_config
@@ -149,7 +155,7 @@ colcon build --symlink-install --base-paths \
 ./yaskawa/build.bash
 ```
 
-Les quatre paquets MFJA natifs sont installés dans `install/`. `install_deps.bash` utilise les index APT de la machine et extrait les paquets supplémentaires de MoveIt et de `ros2_control` dans `.yaskawa/deps/`. `build.bash` récupère les révisions épinglées dans `sources.tsv`, applique le patch PGE et construit le second overlay dans `.yaskawa/install/`. Le premier build nécessite l'accès aux dépôts du manifeste. Les lanceurs chargent les deux overlays à chaque exécution. [Sources](yaskawa/sources.tsv) · [Patch PGE](yaskawa/patches/PGE.patch)
+Les quatre paquets MFJA natifs sont installés dans `install/`. `install_deps.bash` utilise les index APT de la machine et extrait les paquets supplémentaires de MoveIt et de `ros2_control` dans `.yaskawa/deps/`. `build.bash` prend PGE dans la copie complète de `wip/real-ros2-control`, épinglée à `2bb241f`. Il applique les adaptations de simulation à une copie de travail dans `.yaskawa/sources/` et compile dans `.yaskawa/install/`. Les autres sources proviennent du manifeste. Les lanceurs chargent les deux overlays à chaque exécution. [Branche PGE d’origine](https://github.com/mbedeniel/PGE/tree/wip/real-ros2-control) · [Copie PGE](vendor/PGE) · [Manifeste](yaskawa/sources.tsv) · [Adaptations de simulation](yaskawa/patches/PGE.patch)
 
 ### Exécution
 
@@ -186,14 +192,14 @@ Cycle Python
   → /yaskawa_RIGHT/follow_joint_trajectory
   → mfja_yaskawa_motoros2_sim
   → /yaskawa_RIGHT/arm_controller/follow_joint_trajectory
-  → JointTrajectoryController (ros2_control, commandes de position)
-  → gz_ros2_control / GazeboSimSystem
+  → JointTrajectoryController (ros2_control, commandes de position et de vitesse)
+  → gz_ros2_control / mfja_yaskawa_gz_hardware/YaskawaGazeboSystem
   → six articulations du HC10 dans Gazebo Harmonic
 ```
 
 - Le cycle appelle les services MoveIt de cinématique et de planification. Le groupe `DN2P1` reprend la configuration MFJA. KDL résout la cinématique inverse. OMPL planifie l'approche, le transfert vers la navette et le retour au repos. Les services cartésiens calculent les descentes, le levage, le transfert entre stations de table et le retrait. Le TCP `gripper_tcp` est à 118,2 mm de `tool0`. [Lancement MoveIt](yaskawa/moveit_motoros2.launch.py) · [Cycle](yaskawa/pick_place/cycle.py)
 - Le client active le mode trajectoire simulé, puis exécute via MoveIt. `mfja_yaskawa_motoros2_sim` expose les actions et services compatibles MotoROS2, vérifie les limites et les trajectoires de 2 à 200 points, puis les transmet au contrôleur interne. Sur un robot réel, l'application MotoROS2 de Yaskawa tourne dans l'armoire Motoman et dialogue avec un agent micro-ROS. [Patch](yaskawa/patches/PGE.patch) · [MotoROS2 Yaskawa](https://github.com/Yaskawa-Global/motoros2#overview)
-- `arm_controller` charge le plugin `joint_trajectory_controller/JointTrajectoryController` avec une interface de commande en position. Le système matériel simulé `gz_ros2_control` applique ces commandes au modèle Gazebo et retourne les états articulaires. Le HC10DT gauche a la même chaîne dans `/yaskawa_LEFT`. La démo de manipulation utilise le HC10 droit. [Contrôleur de trajectoire ROS 2](https://control.ros.org/jazzy/doc/ros2_controllers/joint_trajectory_controller/doc/userdoc.html)
+- `arm_controller` charge `joint_trajectory_controller/JointTrajectoryController`. PGE partage sa configuration à 50 Hz entre simulation, mock et matériel. Dans Gazebo, `gz_ros2_control` charge `YaskawaGazeboSystem`, qui expose les commandes de position et de vitesse ainsi que les GPIO de pince. Le HC10DT gauche a la même chaîne dans `/yaskawa_LEFT`. [Configuration PGE](vendor/PGE/yaskawa/mfja_yaskawa_bringup/config/yaskawa_controllers.yaml) · [Contrôleur de trajectoire ROS 2](https://control.ros.org/jazzy/doc/ros2_controllers/joint_trajectory_controller/doc/userdoc.html)
 - La pince suit une chaîne distincte. `/yaskawa_RIGHT/write_single_io` reçoit une impulsion MotoROS2, le serveur la traduit en consigne Gazebo, puis deux `JointPositionController` déplacent les doigts prismatiques. OT#100 (`10133`) initialise en position ouverte, OT#101 (`10134`) ouvre et OT#102 (`10135`) ferme. Le modèle limite l'effort à 15 N par doigt. [Pince Xacro](yaskawa/pick_place/hc10_gripper.xacro)
 
 ### Comment le cycle connaît-il la pose et le contact ?
@@ -221,7 +227,7 @@ Arrêter la salle avant de lancer ces tests autonomes. Chaque essai démarre sa 
 ./lancer_yaskawa_motoros2.sh python -m pytest -q yaskawa/tests/test_*.py
 ```
 
-La trace de référence du Montrac contient l'étape `supported_before_open` avec le plateau et les deux doigts en contact, puis `release` et `done` avec le cube encore sur le plateau. L'écart horizontal final mesuré est de **0,62 mm**. Aucun mouvement descendant du cube n'a été mesuré pendant l'ouverture. [Trace JSONL](docs/yaskawa-validation/centered-touchdown.jsonl)
+Le rejeu sur `wip/real-ros2-control` a posé le cube à **0,42 mm du centre** du Montrac. À l'étape `supported_before_open`, le plateau et les deux doigts sont en contact. Le cube reste en appui après l'ouverture et le retour au repos. Aucun mouvement descendant du cube n'a été mesuré pendant l'ouverture. [Trace JSONL du rejeu](docs/yaskawa-validation/wip-centered-touchdown.jsonl)
 
 | Symptôme | Vérification |
 | --- | --- |
@@ -230,9 +236,13 @@ La trace de référence du Montrac contient l'étape `supported_before_open` ave
 | Le cube est déjà sur la navette au démarrage du client | Relancer la salle pour repartir du cube sur la table. |
 | La pince reste fermée pendant la dépose | Vérifier la position du cube et le contact du plateau dans les journaux. Le client garde la pince fermée quand l'appui centré est absent. |
 
+### Préparer le passage au robot réel
+
+La branche PGE fournit déjà le manifeste du PC de commande, l'adaptateur `motoros2_hw_interfaces`, le lancement `yaskawa_real.launch.py` et les scripts de mouvement et de pince. Cette chaîne active le mode file de points MotoROS2 pour alimenter le robot avec les consignes position et vitesse de `arm_controller`. Le cycle de démonstration utilise le mode trajectoire de l'émulateur et ses capteurs Gazebo. Le passage sur le bras exigera de valider les repères, le TCP, le repérage de la pièce et les E/S sur la cellule. [Prérequis du PC de commande](vendor/PGE/pge_real_robots.repos) · [Procédure PGE](vendor/PGE/yaskawa/mfja_yaskawa/README.md) · [Vérifications PGE](vendor/PGE/docs/yaskawa/real_robot_checks.md)
+
 ### Fichiers à versionner
 
-L'intégration se trouve dans le lanceur, `yaskawa/`, les adaptations natives de la salle 315 et la trace de validation. Les overlays compilés, les checkouts téléchargés, les journaux et les verrous restent locaux. `git status --short` et `git diff --check` permettent de contrôler le contenu avant de préparer le commit. [Règles Git](.gitignore)
+L'intégration se trouve dans le lanceur, `yaskawa/`, les adaptations natives de la salle 315 et la trace de validation. Le dossier `vendor/PGE/` contient les 94 fichiers de la branche PGE à la révision épinglée. Les overlays compilés, les checkouts téléchargés, les journaux et les verrous restent locaux. `git status --short` et `git diff --check` permettent de contrôler le contenu avant de préparer le commit. [Règles Git](.gitignore)
 
 ---
 
