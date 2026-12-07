@@ -17,6 +17,7 @@ following the organisation of the MOTKIN example (course notes, ch. 22–23).
 | `mfja_yaskawa_gazebo` | Gazebo launches (empty world or the running twin), cell file |
 | `mfja_yaskawa_gz_hardware` | Gazebo hardware system with the ros2_control interfaces of the real arms (C++ plugin loaded by gz_ros2_control) |
 | `mfja_yaskawa_motoros2_sim` | Imitation of the MotoROS2 interface in front of the simulated controllers |
+| `mfja_yaskawa_pick_place` | Pick and place of a cube between two stations of the right HC10 table, through MoveIt, `arm_controller` and `gripper_controller` |
 
 Real cell: left = HC10DT, white covers, namespace `yaskawa_LEFT`;
 right = HC10, blue covers, namespace `yaskawa_RIGHT`.
@@ -364,6 +365,104 @@ ros2 run mfja_yaskawa_bringup gripper.py --robot right open
 The robot group must be selected on the teach pendant (Shift + Robot) for the gripper to work. There is
 no feedback of the gripper position yet: the states are the requests read back from the outputs. In
 Gazebo the gripper requests go through the same interfaces, but the fingers are not simulated.
+
+## Pick and place on the right arm
+
+`mfja_yaskawa_pick_place` moves a 50 mm cube between two stations, A and B, of the right HC10 table. The same
+program runs with mock hardware (RViz) and on the real arm: it only talks to MoveIt, to `arm_controller`
+and to `gripper_controller`, which are the same in every mode ("Same controllers in simulation and on the
+real arms" above). The motion is the one of the team's Gazebo pick and place (repository
+`mfja-yaskawa-integration`): stations, approach height, grasp orientation, inverse kinematics seeds,
+straight descents and rest pose are unchanged.
+
+| Stage | Motion |
+|---|---|
+| approach | inverse kinematics of the pose 85 mm above the cube (seed of the station), then a planned joint motion |
+| descend, lift, place, retract | straight lines of the TCP, orientation kept |
+| transfer | direct joint motion to the inverse kinematics solution above the other station (seed of that station) |
+| grasp, release | gripper request `close`, then `open`, as pulses |
+| rest | planned joint motion to the rest pose (all joints at 0) |
+
+Choices, and why:
+
+- **Execution through `arm_controller`.** MoveIt sends each motion to `<ns>/arm_controller/follow_joint_trajectory`
+  (`config/moveit_controllers.yaml` of `mfja_yaskawa_bringup`). On the real arm this is point-queue mode
+  through `motoros2_hw_interfaces`: no 200-point limit, and the same controller as with mock hardware.
+  MotoROS2's own trajectory action is not used: it refuses goals in point-queue mode and bypasses ros2_control.
+- **Gripper through `gripper_controller`.** The requests are pulses, read back on
+  `<ns>/joint_state_broadcaster/dynamic_joint_states`, as in `gripper.py`. On the real arm they reach the
+  MotoROS2 outputs through `GPIOSystem`; with mock hardware the commands are copied to the states. Nothing
+  writes the MotoROS2 outputs directly, so `GPIOSystem` stays their only writer.
+- **No simulator input.** The cube positions come from `config/table_a_b.yaml`, in `base_link` of the arm.
+  Positions relative to the arm do not depend on a room model, so the same file serves the mock and the
+  real arm. The stations of the Gazebo pick and place were given in the room 315 world; they are converted
+  into `base_link` (`test/test_geometry.py` checks the conversion).
+- **MoveIt model of the real cell.** Planning uses `motoman_hc10_moveit_config` (real gripper and cell) through
+  `launch/yaskawa_moveit.launch.py`. The TCP is 152 mm along the z axis of `tool0` (`tcp_offset_m`), 8 mm
+  above the fingertips of this model, as the 118.2 mm TCP of the Gazebo pick and place was above the shorter
+  fingers of its simplified gripper: the fingers hold the cube the same way. With 118.2 mm the fingertips of
+  the real gripper model would go 20 mm into the table at the grasp, and MoveIt refuses the descent. The cube
+  is a collision object of the planning scene, attached to the tool while it is carried; it may touch the
+  fingers and the table (`collision` in the configuration), nothing else.
+- **Transfer as a joint motion.** With the gripper of the planning model the flange is higher than in the
+  Gazebo pick and place, and joint 5 changes sign between the two stations (-0.05 rad above A, +0.05 rad above
+  B). A straight line between them crosses the wrist singularity, where joints 4 and 6 are aligned: MoveIt's
+  inverse kinematics stops there (47.8 % of the way in the test with mock hardware), and on the real arm joints
+  4 and 6 would have to turn fast. The transfer is therefore a direct joint motion between the same two poses:
+  the TCP stays within 5 mm of the straight line, at the same height, and the tool stays vertical. The program
+  refuses the motion if the plan leaves the direct joint motion by more than 0.01 rad. The vertical motions
+  cross joint 5 = 0 without moving joints 4 and 6, and stay straight lines.
+- **Frames without TF.** `move_group` expresses poses in the model frame of the planning model (`world`) and
+  needs TF for any other frame. The TF of the arm is published in its namespace, where `move_group` does not
+  listen: a pose sent in `base_link` is refused with code -21 (`FRAME_TRANSFORM_FAILURE`). The program therefore asks MoveIt once for the pose
+  of `base_link` in the model frame (forward kinematics, no TF involved) and converts the poses it sends to
+  `compute_ik`, `compute_cartesian_path` and receives from `compute_fk`. The launch file and the planning
+  model stay unchanged, and RViz keeps working as before.
+- **Checks.** The program refuses to start unless MotoROS2 reports motion possible and `arm_controller` and
+  `gripper_controller` are active; it never changes the robot's mode itself. After each motion it compares
+  the TCP computed from the measured joints with its target (9 mm at most): an arm that did not follow stops
+  the run instead of being reported as a success. Ctrl+C cancels the motion in progress.
+
+**With mock hardware** (three terminals, MoveIt and `motoman_hc10_moveit_config` built as in
+[Using the real-robot tools against the simulation](#using-the-real-robot-tools-against-the-simulation)):
+
+```bash
+ros2 launch mfja_yaskawa_bringup yaskawa_mock.launch.py robot_model:=hc10 publish_robot_tf:=false
+```
+```bash
+ros2 service call /yaskawa_RIGHT/start_point_queue_mode motoros2_interfaces/srv/StartPointQueueMode {}
+ros2 control switch_controllers -c /yaskawa_RIGHT/controller_manager --activate arm_controller
+ros2 launch mfja_yaskawa_bringup yaskawa_moveit.launch.py robot:=right
+```
+```bash
+ros2 run mfja_yaskawa_pick_place pick_place                 # one transfer, A to B
+ros2 run mfja_yaskawa_pick_place pick_place --start B       # back from B to A
+ros2 run mfja_yaskawa_pick_place pick_place --cycles 2      # A to B, then back to A
+```
+
+RViz shows the planned paths and the cube of the planning scene. Each stage prints one JSON line (target and
+measured TCP, error, trajectory points) for the test report; 0 trajectory points means the arm was already at
+the target (for instance after an interrupted run), which the measured TCP confirms.
+
+**On the real arm**, after the bring-up of [Procedure, one arm at a time](#procedure-one-arm-at-a-time) up to the
+activation of `arm_controller`, and with MoveIt started as in
+[Plan and execute in RViz (MoveIt)](#plan-and-execute-in-rviz-moveit): run the program in the MoveIt terminal,
+where MoveIt comes from the PC's own workspace, adding this workspace on top of it:
+
+```bash
+source ~/pge_ws/install/local_setup.bash
+ros2 run mfja_yaskawa_pick_place pick_place --gripper-only
+ros2 run mfja_yaskawa_pick_place pick_place
+```
+
+Before the first real run, check on the cell: the cube placed at station A (`stations` in the configuration,
+to measure on the real table), the TCP of the real fingers (`tcp_offset_m`), and what the `init` request does
+(`gripper.start_request`, use `open` otherwise). Keep the speed scaling at 0.10, the teach pendant in hand,
+and start with `--gripper-only`. The robot group must be selected on the teach pendant for the gripper
+(Shift + Robot).
+
+Not covered yet: the deposit on a Montrac shuttle, and Gazebo (the MoveIt launch runs on wall-clock time; the
+fingers are not simulated).
 
 ## Still to check on the real robots
 

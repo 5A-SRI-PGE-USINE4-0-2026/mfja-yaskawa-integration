@@ -126,8 +126,10 @@ Mock (`publish_robot_tf:=false` with MoveIt) and Gazebo, right arm unless stated
    a real emergency stop followed by the recovery sequence, an emergency stop during motion, a motion of
    several joints at once, an endurance run.
 2. The same tests on the left arm.
-3. Watch the call failure rate during motion; read the cause of the point refused by MotoROS2.
-4. Simulation: the gripper fingers in Gazebo (the gripper interfaces are already those of the real arm).
+3. Pick and place (`mfja_yaskawa_pick_place`): with mock hardware first, then on the real right arm after
+   measuring the stations and the TCP: `--gripper-only`, then one transfer from A to B.
+4. Watch the call failure rate during motion; read the cause of the point refused by MotoROS2.
+5. Simulation: the gripper fingers in Gazebo (the gripper interfaces are already those of the real arm).
    Interfaces, controllers and start-up are now the same as on the real arms; the real procedure is
    unchanged.
-5. Gripper: effect of the "init" output (OT#100).
+6. Gripper: effect of the "init" output (OT#100).
