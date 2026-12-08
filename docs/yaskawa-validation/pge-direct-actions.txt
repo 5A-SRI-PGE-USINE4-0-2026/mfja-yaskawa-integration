@@ -1,0 +1,109 @@
+=== shuttle ===
+[move_group-12] [INFO] [1796726986.463449178] [yaskawa_RIGHT.moveit.moveit.plugins.simple_controller_manager]: Added FollowJointTrajectory controller for arm_controller
+[motoros2_sim-8] [INFO] [1796727001.716706291] [yaskawa_RIGHT.motoros2_sim]: Point-queue mode: activate arm_controller to move the arm, as on the real arms.
+[gazebo-1] [INFO] [1796727001.727023171] [yaskawa_RIGHT.controller_manager]: Activating controllers: [ arm_controller ]
+[move_group-12] [INFO] [1796727002.792548759] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727002.794570421] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727002.794769238] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727035.990328681] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727036.719738251] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727036.722662557] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727036.722787338] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727048.802576854] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727051.271657984] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727051.272510770] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727051.272625876] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727064.129206342] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727067.170439418] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727067.172218549] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727067.172336951] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727101.799690075] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727102.500703418] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727102.501562418] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727102.501665238] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727115.421903615] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727116.108672519] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727116.111863904] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727116.111972481] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727122.027274655] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727124.839818214] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727124.840930455] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727124.841031107] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727136.967118243] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727137.998967228] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727138.000035117] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727138.000188111] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727193.765056071] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[gazebo-1] [INFO] [1796727194.485070134] [yaskawa_RIGHT.controller_manager]: Deactivating controllers: [ arm_controller ]
+[motoros2_sim-8] [INFO] [1796727194.686190316] [yaskawa_RIGHT.motoros2_sim]: stop_traj_mode: point_queue mode stopped
+
+=== table ===
+[move_group-12] [INFO] [1796727211.131674333] [yaskawa_RIGHT.moveit.moveit.plugins.simple_controller_manager]: Added FollowJointTrajectory controller for arm_controller
+[motoros2_sim-8] [INFO] [1796727266.451153306] [yaskawa_RIGHT.motoros2_sim]: Point-queue mode: activate arm_controller to move the arm, as on the real arms.
+[gazebo-1] [INFO] [1796727266.553465181] [yaskawa_RIGHT.controller_manager]: Activating controllers: [ arm_controller ]
+[move_group-12] [INFO] [1796727267.169693421] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727267.174158284] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727267.174371531] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727297.669937895] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727298.268856253] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727298.270768050] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727298.270874288] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727308.187104163] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727310.098096156] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727310.102656687] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727310.102776635] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727320.760556730] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727321.414513445] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727321.419615715] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727321.419731126] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727336.501405371] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727337.206575315] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727337.207552120] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727337.207735715] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727350.872738869] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727351.596847238] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727351.599473454] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727351.599574261] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727357.297789944] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727359.814381686] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727359.819609139] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727359.819713245] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727371.021831497] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727371.873682562] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727371.874702991] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727371.874802227] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727413.666805675] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727415.098670890] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727415.099470988] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727415.099565548] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727454.529433402] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727455.232731903] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727455.235528067] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727455.235628889] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727472.192365244] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727474.960647212] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727474.961802656] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727474.961910406] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727490.249375088] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727490.851501666] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727490.857534862] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727490.857643954] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727506.509366893] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727507.219652644] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727507.220820307] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727507.220922466] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727520.640902505] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727521.571255910] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727521.571792415] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727521.571872050] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727527.887680363] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727532.784048261] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727532.794325789] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727532.794449690] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727548.512461599] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[move_group-12] [INFO] [1796727549.698949392] [moveit.simple_controller_manager.follow_joint_trajectory_controller_handle]: sending trajectory to arm_controller
+[gazebo-1] [INFO] [1796727549.700411362] [yaskawa_RIGHT.arm_controller]: Received new action goal
+[gazebo-1] [INFO] [1796727549.700526246] [yaskawa_RIGHT.arm_controller]: Accepted new action goal
+[move_group-12] [INFO] [1796727585.485626958] [yaskawa_RIGHT.moveit.moveit.ros.move_group.clear_octomap_service]: Execution completed: SUCCEEDED
+[gazebo-1] [INFO] [1796727586.906192961] [yaskawa_RIGHT.controller_manager]: Deactivating controllers: [ arm_controller ]
+[motoros2_sim-8] [INFO] [1796727587.192864715] [yaskawa_RIGHT.motoros2_sim]: stop_traj_mode: point_queue mode stopped

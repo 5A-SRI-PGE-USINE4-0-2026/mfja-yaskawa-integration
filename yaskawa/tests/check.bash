@@ -4,8 +4,8 @@ mfja_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 mfja_mode="${1:-}"
 mfja_arm="${2:-hc10}"
 case "$mfja_mode:$mfja_arm" in
-  mock:hc10|mock:hc10dt|isole:hc10|isole:hc10dt|isole:deux|salle315:hc10|salle315:hc10dt|salle315:deux|pick-place:hc10|pick-place:deux|pick-shuttle:hc10|pick-shuttle:deux) ;;
-  *) printf 'Usage: %s {mock|isole|salle315|pick-place|pick-shuttle} {hc10|hc10dt|deux} [cycles]\n' "$0" >&2; exit 2 ;;
+  mock:hc10|mock:hc10dt|isole:hc10|isole:hc10dt|isole:deux|salle315:hc10|salle315:hc10dt|salle315:deux|pick-place:hc10|pick-place:deux|pick-gripper:hc10|pick-gripper:deux|pick-shuttle:hc10|pick-shuttle:deux) ;;
+  *) printf 'Usage: %s {mock|isole|salle315|pick-gripper|pick-place|pick-shuttle} {hc10|hc10dt|deux} [cycles]\n' "$0" >&2; exit 2 ;;
 esac
 case "$mfja_arm" in
   hc10) mfja_sides=(right) ;;
@@ -18,6 +18,10 @@ mfja_timeout=230s
 case "$mfja_mode" in
   isole) mfja_check+=(--world empty) ;;
   salle315) mfja_check+=(--world room_315_only) ;;
+  pick-gripper)
+    mfja_launch=(salle315 "$mfja_arm" --headless pick_place:=true)
+    mfja_check=(pick-place --gripper-only)
+    mfja_timeout=120s ;;
   pick-place)
     mfja_launch=(salle315 "$mfja_arm" --headless pick_place:=true)
     mfja_check=(pick-place --cycles "${3:-2}")
@@ -25,7 +29,7 @@ case "$mfja_mode" in
   pick-shuttle)
     mfja_launch=(salle315 "$mfja_arm" --headless shuttle_place:=true)
     mfja_check=(pick-place --shuttle)
-    mfja_timeout=300s ;;
+    mfja_timeout=420s ;;
 esac
 mkdir -p "$mfja_root/.yaskawa/log"
 mfja_logs="$(mktemp -d "$mfja_root/.yaskawa/log/check-$mfja_mode-$mfja_arm.XXXXXX")"
@@ -47,5 +51,5 @@ mfja_cleanup() {
 trap mfja_cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-timeout "$mfja_timeout" "$mfja_root/lancer_yaskawa_motoros2.sh" "${mfja_check[@]}" \
+timeout --signal=INT --kill-after=25s "$mfja_timeout" "$mfja_root/lancer_yaskawa_motoros2.sh" "${mfja_check[@]}" \
   2>&1 | tee "$mfja_logs/result.jsonl"

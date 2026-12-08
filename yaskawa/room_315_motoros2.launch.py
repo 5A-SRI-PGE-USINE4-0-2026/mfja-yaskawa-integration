@@ -1,11 +1,15 @@
 """Run the original Room 315 and add the PGE Yaskawa models to its world."""
 
 import os
+import sys
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_path
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, OpaqueFunction, SetEnvironmentVariable
+from launch.actions import (
+    DeclareLaunchArgument, ExecuteProcess, GroupAction, IncludeLaunchDescription, OpaqueFunction,
+    SetEnvironmentVariable,
+)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -49,18 +53,21 @@ def launch_arms(context):
             (f'/model/{CUBE}/pose', 'tf2_msgs/msg/TFMessage[gz.msgs.Pose_V', 'cube_pose'),
             *((f'{GAZEBO_ROBOT}/gripper/{side}_contact', 'ros_gz_interfaces/msg/Contacts[gz.msgs.Contacts',
                f'{side}_contact') for side in ('left', 'right')),
+            (f'/model/{CUBE}/support_contact', 'ros_gz_interfaces/msg/Contacts[gz.msgs.Contacts',
+             'support_contact'),
         ]
         if shuttle:
-            topics.extend([
-                (f'/model/{SHUTTLE}/pose', 'geometry_msgs/msg/PoseStamped[gz.msgs.Pose', 'shuttle_pose'),
-                (f'/model/{CUBE}/support_contact', 'ros_gz_interfaces/msg/Contacts[gz.msgs.Contacts',
-                 'support_contact'),
-            ])
+            topics.append(
+                (f'/model/{SHUTTLE}/pose', 'geometry_msgs/msg/PoseStamped[gz.msgs.Pose', 'shuttle_pose'))
         extra_actions = [
             SetEnvironmentVariable('GZ_PARTITION', partition),
+            ExecuteProcess(
+                cmd=[sys.executable, '-m', 'pick_place.gazebo_gripper', NAMESPACE],
+                name='mfja_gazebo_gripper', output='screen',
+            ),
             Node(
                 package='ros_gz_sim', executable='create', name='spawn_pick_cube', output='screen',
-                arguments=['-world', 'room_315_only', '-name', CUBE, '-string', cube_sdf(config, shuttle=shuttle),
+                arguments=['-world', 'room_315_only', '-name', CUBE, '-string', cube_sdf(config),
                            '-x', str(x), '-y', str(y), '-z', str(z + config['spawn_clearance_m']),
                            '-R', str(roll), '-P', str(pitch), '-Y', str(yaw)],
             ),

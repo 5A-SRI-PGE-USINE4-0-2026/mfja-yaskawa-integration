@@ -29,13 +29,13 @@ GROUP = 'DN2P1'
 
 
 class MoveItClient:
-    def __init__(self, node, side):
+    def __init__(self, node, side, *, joint_states='joint_states'):
         self.node = node
         self.namespace = f'yaskawa_{side.upper()}'
         self.positions = None
         self.sample = 0
         self.subscription = node.create_subscription(
-            JointState, self.path('joint_states'), self.on_state, 10)
+            JointState, self.path(joint_states), self.on_state, 10)
 
     def path(self, service):
         return f'/{self.namespace}/{service}'
@@ -85,39 +85,49 @@ class MoveItClient:
             raise RuntimeError(f'MoveIt planning failed: {response.error_code}')
         return response
 
-    def execute(self, trajectory, *, check=None):
+    def execute(self, trajectory, *, check=None, controller=None):
         action = ActionClient(self.node, ExecuteTrajectory, self.path('execute_trajectory'))
-        self.wait(action.server_is_ready, 20)
-        mode = self.call('start_traj_mode', StartTrajMode, StartTrajMode.Request())
-        if mode.result_code.value != MotionReadyEnum.READY:
-            raise RuntimeError(f'MotoROS2 refused trajectory mode: {mode.message}')
         try:
-            future = action.send_goal_async(ExecuteTrajectory.Goal(trajectory=trajectory))
-            self.wait(future.done, 10)
-            handle = future.result()
-            if not handle.accepted:
-                raise RuntimeError('MoveIt rejected the execution goal')
-            future = handle.get_result_async()
-
-            def complete():
-                if check is not None:
-                    check()
-                return future.done()
-
+            self.wait(action.server_is_ready, 20)
+            if controller is not None:
+                return self.execute_goal(action, trajectory, check, [controller])
+            mode = self.call('start_traj_mode', StartTrajMode, StartTrajMode.Request())
+            if mode.result_code.value != MotionReadyEnum.READY:
+                raise RuntimeError(f'MotoROS2 refused trajectory mode: {mode.message}')
             try:
-                self.wait(complete, 120)
-            except (TimeoutError, RuntimeError):
-                self.wait(handle.cancel_goal_async().done, 10)
-                raise
-            response = future.result()
-            if (response.status != GoalStatus.STATUS_SUCCEEDED
-                    or response.result.error_code.val != MoveItErrorCodes.SUCCESS):
-                raise RuntimeError(f'MoveIt execution failed: {response}')
+                return self.execute_goal(action, trajectory, check, [])
+            finally:
+                result = self.call('stop_traj_mode', Trigger, Trigger.Request())
+                if not result.success:
+                    self.node.get_logger().error(result.message)
         finally:
-            result = self.call('stop_traj_mode', Trigger, Trigger.Request())
-            if not result.success:
-                self.node.get_logger().error(result.message)
             action.destroy()
+
+    def execute_goal(self, action, trajectory, check, controller_names):
+        future = action.send_goal_async(ExecuteTrajectory.Goal(
+            trajectory=trajectory, controller_names=controller_names))
+        self.wait(future.done, 10)
+        handle = future.result()
+        if not handle.accepted:
+            raise RuntimeError('MoveIt rejected the execution goal')
+        future = handle.get_result_async()
+
+        def complete():
+            if check is not None:
+                check()
+            return future.done()
+
+        try:
+            self.wait(complete, 120)
+        except (KeyboardInterrupt, TimeoutError, RuntimeError):
+            if rclpy.ok():
+                self.wait(handle.cancel_goal_async().done, 10)
+            raise
+        response = future.result()
+        if (response.status != GoalStatus.STATUS_SUCCEEDED
+                or response.result.error_code.val != MoveItErrorCodes.SUCCESS):
+            raise RuntimeError(f'MoveIt execution failed: {response}')
+        return bytes(handle.goal_id.uuid).hex()
 
 
 def pose_constraint(pose):

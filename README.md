@@ -138,12 +138,11 @@ rosdep update
 source /opt/ros/jazzy/setup.bash
 ```
 
-Cloner le dépôt et se placer à sa racine. Utiliser une branche qui contient ce README et le dossier `yaskawa/`. Si le checkout est sous `src/` d'un workspace existant, les commandes ci-dessous s'exécutent depuis le checkout et construisent leurs propres overlays.
+Cloner le dépôt d'intégration et se placer à sa racine. Sur un workspace déjà installé, utiliser son checkout et la branche qui contient ce README.
 
 ```bash
-git clone https://github.com/aip-primeca-occitanie/mfja_3rd_floor_gz.git
-cd mfja_3rd_floor_gz
-# Si nécessaire, sélectionner la branche contenant l'intégration Yaskawa.
+git clone https://github.com/5A-SRI-PGE-USINE4-0-2026/mfja-yaskawa-integration.git
+cd mfja-yaskawa-integration
 rosdep install -y --ignore-src --rosdistro jazzy --from-paths \
   mfja_3rd_floor_bringup mfja_3rd_floor_description \
   mfja_rail_interfaces mfja_robot_control_config
@@ -155,7 +154,7 @@ colcon build --symlink-install --base-paths \
 ./yaskawa/build.bash
 ```
 
-Les quatre paquets MFJA natifs sont installés dans `install/`. `install_deps.bash` utilise les index APT de la machine et extrait les paquets supplémentaires de MoveIt et de `ros2_control` dans `.yaskawa/deps/`. `build.bash` prend PGE dans la copie complète de `wip/real-ros2-control`, épinglée à `2bb241f`. Il applique les adaptations de simulation à une copie de travail dans `.yaskawa/sources/` et compile dans `.yaskawa/install/`. Les autres sources proviennent du manifeste. Les lanceurs chargent les deux overlays à chaque exécution. [Branche PGE d’origine](https://github.com/mbedeniel/PGE/tree/wip/real-ros2-control) · [Copie PGE](vendor/PGE) · [Manifeste](yaskawa/sources.tsv) · [Adaptations de simulation](yaskawa/patches/PGE.patch)
+Les quatre paquets MFJA natifs sont installés dans `install/`. `install_deps.bash` utilise les index APT de la machine et extrait les paquets supplémentaires de MoveIt et de `ros2_control` dans `.yaskawa/deps/`. `build.bash` prend PGE dans la copie complète de `wip/real-ros2-control`, épinglée à `2bb241f`. Il applique les adaptations de simulation à une copie de travail dans `.yaskawa/sources/` et compile dans `.yaskawa/install/`. Les autres sources proviennent du manifeste. Les lanceurs chargent les deux overlays à chaque exécution. Le lanceur du workspace `/home/estelle/mfja_ws` utilise les overlays construits à la racine du workspace. [Branche PGE d’origine](https://github.com/mbedeniel/PGE/tree/wip/real-ros2-control) · [Copie PGE](vendor/PGE) · [Manifeste](yaskawa/sources.tsv) · [Adaptations de simulation](yaskawa/patches/PGE.patch)
 
 ### Exécution
 
@@ -182,15 +181,13 @@ Le cube démarre sur la table. Le bras le serre, le transfère jusqu'au centre d
 
 Ajouter `--headless` juste après `deux` ou `hc10` pour exécuter sans fenêtre. Le lanceur utilise le domaine ROS 2 73 par défaut, une partition Gazebo associée et la découverte sur la boucle locale. En cas de changement de `ROS_DOMAIN_ID`, employer la même valeur dans les deux terminaux. Arrêter la simulation précédente avant d'en démarrer une nouvelle.
 
-Le fichier `room315.yaml` règle le cube, les stations de table, la pose du poste Montrac, le décalage par rapport au centre du plateau, les hauteurs d'approche, les amorces de cinématique inverse, la pose de repos et les adresses d'E/S. Avec un fichier personnalisé, passer `pick_config:=/chemin/config.yaml` au lancement et `--config /chemin/config.yaml` à la commande de cycle. [Configuration](yaskawa/pick_place/room315.yaml)
+Le fichier `room315.yaml` règle le cube, les stations de table, la pose du poste Montrac, le décalage par rapport au centre du plateau, les hauteurs d'approche, les amorces de cinématique inverse, la pose de repos et les adresses d'E/S utilisées par l'interface historique. Avec un fichier personnalisé, passer `pick_config:=/chemin/config.yaml` au lancement et `--config /chemin/config.yaml` à la commande de cycle. [Configuration](yaskawa/pick_place/room315.yaml)
 
 ### Quel contrôleur fait bouger le bras ?
 
 ```text
 Cycle Python
   → MoveIt 2 / move_group (cinématique, planification et contrôle des collisions)
-  → /yaskawa_RIGHT/follow_joint_trajectory
-  → mfja_yaskawa_motoros2_sim
   → /yaskawa_RIGHT/arm_controller/follow_joint_trajectory
   → JointTrajectoryController (ros2_control, commandes de position et de vitesse)
   → gz_ros2_control / mfja_yaskawa_gz_hardware/YaskawaGazeboSystem
@@ -198,9 +195,9 @@ Cycle Python
 ```
 
 - Le cycle appelle les services MoveIt de cinématique et de planification. Le groupe `DN2P1` reprend la configuration MFJA. KDL résout la cinématique inverse. OMPL planifie l'approche, le transfert vers la navette et le retour au repos. Les services cartésiens calculent les descentes, le levage, le transfert entre stations de table et le retrait. Le TCP `gripper_tcp` est à 118,2 mm de `tool0`. [Lancement MoveIt](yaskawa/moveit_motoros2.launch.py) · [Cycle](yaskawa/pick_place/cycle.py)
-- Le client active le mode trajectoire simulé, puis exécute via MoveIt. `mfja_yaskawa_motoros2_sim` expose les actions et services compatibles MotoROS2, vérifie les limites et les trajectoires de 2 à 200 points, puis les transmet au contrôleur interne. Sur un robot réel, l'application MotoROS2 de Yaskawa tourne dans l'armoire Motoman et dialogue avec un agent micro-ROS. [Patch](yaskawa/patches/PGE.patch) · [MotoROS2 Yaskawa](https://github.com/Yaskawa-Global/motoros2#overview)
-- `arm_controller` charge `joint_trajectory_controller/JointTrajectoryController`. PGE partage sa configuration à 50 Hz entre simulation, mock et matériel. Dans Gazebo, `gz_ros2_control` charge `YaskawaGazeboSystem`, qui expose les commandes de position et de vitesse ainsi que les GPIO de pince. Le HC10DT gauche a la même chaîne dans `/yaskawa_LEFT`. [Configuration PGE](vendor/PGE/yaskawa/mfja_yaskawa_bringup/config/yaskawa_controllers.yaml) · [Contrôleur de trajectoire ROS 2](https://control.ros.org/jazzy/doc/ros2_controllers/joint_trajectory_controller/doc/userdoc.html)
-- La pince suit une chaîne distincte. `/yaskawa_RIGHT/write_single_io` reçoit une impulsion MotoROS2, le serveur la traduit en consigne Gazebo, puis deux `JointPositionController` déplacent les doigts prismatiques. OT#100 (`10133`) initialise en position ouverte, OT#101 (`10134`) ouvre et OT#102 (`10135`) ferme. Le modèle limite l'effort à 15 N par doigt. [Pince Xacro](yaskawa/pick_place/hc10_gripper.xacro)
+- Le client demande `start_point_queue_mode`, active `arm_controller` et appelle `/yaskawa_RIGHT/execute_trajectory`. MoveIt charge le fichier `moveit_controllers.yaml` de PGE et envoie les trajectoires directement à `/yaskawa_RIGHT/arm_controller/follow_joint_trajectory`. L'émulateur continue de fournir les services MotoROS2, les états et le chemin historique utilisé par les tests de compatibilité. Chaque mouvement de manipulation journalise les identifiants des deux buts, l'action observée et l'écart articulaire mesuré. [Architecture et validation](docs/yaskawa-ros2-control.md)
+- `arm_controller` charge `joint_trajectory_controller/JointTrajectoryController`. PGE partage sa configuration à 50 Hz entre simulation, mock et matériel. Dans Gazebo, `gz_ros2_control` charge `YaskawaGazeboSystem`, qui expose les commandes de position et de vitesse ainsi que les GPIO de pince. Le HC10DT gauche charge ses contrôleurs homologues sous `/yaskawa_LEFT`. Les stations et le TCP de manipulation concernent le HC10 droit. [Configuration PGE](vendor/PGE/yaskawa/mfja_yaskawa_bringup/config/yaskawa_controllers.yaml) · [Contrôleur de trajectoire ROS 2](https://control.ros.org/jazzy/doc/ros2_controllers/joint_trajectory_controller/doc/userdoc.html)
+- Le client de pince publie une impulsion `Float64MultiArray` dans l'ordre `[init, open, close]` sur `/yaskawa_RIGHT/gripper_controller/commands`. Le `MultiInterfaceForwardCommandController` PGE la transmet au GPIO `gripper`. Un adaptateur de simulation lit son retour d'état, puis commande les doigts prismatiques via le pont Gazebo. Le modèle limite l'effort à 15 N par doigt. Le service `write_single_io` et ses adresses simulées restent disponibles pour les clients historiques. [Client GPIO](yaskawa/pick_place/gripper.py) · [Pince Xacro](yaskawa/pick_place/hc10_gripper.xacro)
 
 ### Comment le cycle connaît-il la pose et le contact ?
 
@@ -210,11 +207,11 @@ Cycle Python
 | --- | --- | --- |
 | Pose du cube dans le monde | `PosePublisher` de Gazebo | `/yaskawa_RIGHT/pick/cube_pose` pour viser le cube et mesurer son déplacement. |
 | Pose réelle simulée de la navette | `PosePublisher` de Gazebo | `/yaskawa_RIGHT/pick/shuttle_pose` pour placer la collision dans MoveIt et viser le centre du plateau visible. |
-| Position du bras et des doigts | États articulaires Gazebo et `JointStateBroadcaster` de ROS 2 | `/yaskawa_RIGHT/joint_states` pour les six axes MotoROS2, `/yaskawa_RIGHT/pick/joint_states` pour les doigts et le modèle MoveIt. |
+| Position du bras et des doigts | États articulaires Gazebo et `JointStateBroadcaster` de ROS 2 | `/yaskawa_RIGHT/joint_state_broadcaster/joint_states` pour les six axes mesurés, `/yaskawa_RIGHT/pick/joint_states` pour les doigts et le modèle MoveIt. |
 | Serrage des deux côtés | Deux capteurs virtuels de contact sur les patins | `left_contact` et `right_contact` sous `/yaskawa_RIGHT/pick/`. Le client exige les deux contacts avec le cube avant de le lever. |
-| Appui sur le plateau Montrac | Capteur virtuel de contact sur la collision du cube | `/yaskawa_RIGHT/pick/support_contact`. Le client identifie le contact cube–plateau avant ouverture et le confirme après retrait. |
+| Appui sur la table ou le plateau Montrac | Capteur virtuel de contact sur la collision du cube | `/yaskawa_RIGHT/pick/support_contact`. Le client identifie le contact entre le cube et le support choisi avant ouverture et le confirme après retrait. |
 
-Il s'agit d'une lecture directe de l'état simulé pour les poses. Une cellule réelle aurait besoin d'un repérage calibré ou d'un système de perception. Le cube reste un corps rigide dans Gazebo. Les contacts et la friction le maintiennent dans la pince, puis le plateau le supporte. L'objet attaché à l'outil dans la scène MoveIt représente la charge à prendre en compte lors du calcul des collisions. Durant les derniers millimètres de la dépose, seule la paire cube–plateau est autorisée à se toucher dans MoveIt. La pince ne s'ouvre que lorsque Gazebo confirme cet appui et que le cube est à moins de 2 mm de sa cible. [Ponts ROS–Gazebo](yaskawa/room_315_motoros2.launch.py) · [Modèles et capteur de support](yaskawa/pick_place/scene.py)
+Il s'agit d'une lecture directe de l'état simulé pour les poses. Une cellule réelle aurait besoin d'un repérage calibré ou d'un système de perception. Le cube reste un corps rigide dans Gazebo. Les contacts et la friction le maintiennent dans la pince, puis la table ou le plateau le supporte. L'objet attaché à l'outil dans la scène MoveIt représente la charge à prendre en compte lors du calcul des collisions. Durant les derniers millimètres de la dépose, seule la paire cube–support est autorisée à se toucher dans MoveIt. La pince s'ouvre après confirmation de l'appui Gazebo et contrôle de l'écart à la cible, avec une tolérance de 2 mm sur le Montrac. [Ponts ROS–Gazebo](yaskawa/room_315_motoros2.launch.py) · [Modèles et capteur de support](yaskawa/pick_place/scene.py)
 
 ### Vérifications et dépannage
 
@@ -222,12 +219,13 @@ Arrêter la salle avant de lancer ces tests autonomes. Chaque essai démarre sa 
 
 ```bash
 ./yaskawa/tests/check.bash salle315 deux
+./yaskawa/tests/check.bash pick-gripper deux
 ./yaskawa/tests/check.bash pick-place deux
 ./yaskawa/tests/check.bash pick-shuttle deux
 ./lancer_yaskawa_motoros2.sh python -m pytest -q yaskawa/tests/test_*.py
 ```
 
-Le rejeu sur `wip/real-ros2-control` a posé le cube à **0,42 mm du centre** du Montrac. À l'étape `supported_before_open`, le plateau et les deux doigts sont en contact. Le cube reste en appui après l'ouverture et le retour au repos. Aucun mouvement descendant du cube n'a été mesuré pendant l'ouverture. [Trace JSONL du rejeu](docs/yaskawa-validation/wip-centered-touchdown.jsonl)
+Le rejeu via l’action directe de PGE a posé le cube à **0,52 mm du centre** du Montrac. À l’étape `supported_before_open`, le plateau et les deux doigts touchent le cube. Le cube reste en appui après l’ouverture et le retour au repos. Le déplacement vertical descendant maximal pendant l’ouverture est de 0,24 mm. [Trace du cycle actuel](docs/yaskawa-validation/pge-direct-shuttle.jsonl)
 
 | Symptôme | Vérification |
 | --- | --- |
@@ -238,7 +236,7 @@ Le rejeu sur `wip/real-ros2-control` a posé le cube à **0,42 mm du centre** du
 
 ### Préparer le passage au robot réel
 
-La branche PGE fournit déjà le manifeste du PC de commande, l'adaptateur `motoros2_hw_interfaces`, le lancement `yaskawa_real.launch.py` et les scripts de mouvement et de pince. Cette chaîne active le mode file de points MotoROS2 pour alimenter le robot avec les consignes position et vitesse de `arm_controller`. Le cycle de démonstration utilise le mode trajectoire de l'émulateur et ses capteurs Gazebo. Le passage sur le bras exigera de valider les repères, le TCP, le repérage de la pièce et les E/S sur la cellule. [Prérequis du PC de commande](vendor/PGE/pge_real_robots.repos) · [Procédure PGE](vendor/PGE/yaskawa/mfja_yaskawa/README.md) · [Vérifications PGE](vendor/PGE/docs/yaskawa/real_robot_checks.md)
+La branche PGE fournit déjà le manifeste du PC de commande, l'adaptateur `motoros2_hw_interfaces`, le lancement `yaskawa_real.launch.py` et les scripts de mouvement et de pince. Cette chaîne active le mode file de points MotoROS2 pour alimenter le robot avec les consignes position et vitesse de `arm_controller`. Le cycle de démonstration partage les interfaces ROS 2 du bras et de la pince avec ce lancement. Ses mesures de pose et d'appui viennent de Gazebo. Sur la cellule, il faudra les remplacer par des mesures ou des repères calibrés, puis valider le TCP, les doigts, le serrage et les E/S. La configuration du HC10DT gauche reste indépendante de celle du HC10 droit. [Prérequis du PC de commande](vendor/PGE/pge_real_robots.repos) · [Procédure PGE](vendor/PGE/yaskawa/mfja_yaskawa/README.md) · [Vérifications PGE](vendor/PGE/docs/yaskawa/real_robot_checks.md)
 
 ### Fichiers à versionner
 

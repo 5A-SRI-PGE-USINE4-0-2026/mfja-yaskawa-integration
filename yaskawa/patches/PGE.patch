@@ -122,7 +122,7 @@ index 4cc4307..2526bc8 100644
                                description='standalone or room_315 (default depends on start_gazebo).'),
          DeclareLaunchArgument('motoros2_sim', default_value='true',
 diff --git a/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py b/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py
-index e8dd844..4723417 100644
+index e8dd844..9fb9de0 100644
 --- a/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py
 +++ b/yaskawa/mfja_yaskawa_gazebo/launch/yaskawa_spawn.launch.py
 @@ -16,6 +16,7 @@ real arms.
@@ -193,7 +193,19 @@ index e8dd844..4723417 100644
      )
      spawn = Node(
          package='ros_gz_sim',
-@@ -112,7 +139,7 @@ def _launch_setup(context):
+@@ -78,7 +105,10 @@ def _launch_setup(context):
+         ],
+     )
+     controller_manager = ['--controller-manager', f'/{namespace}/controller_manager',
+-                          '--controller-manager-timeout', '120']
++                          '--controller-manager-timeout', '120',
++                          # Gazebo may still be loading the other models in Room 315.
++                          '--switch-timeout', '30',
++                          '--service-call-timeout', '40']
+     arm_spawner_args = ['arm_controller'] + controller_manager
+     if not _as_bool(arg('activate_arm_controller')):
+         arm_spawner_args.append('--inactive')
+@@ -112,7 +142,7 @@ def _launch_setup(context):
              parameters=[
                  os.path.join(get_package_share_directory('mfja_yaskawa_motoros2_sim'),
                               'config', 'motoros2_sim.yaml'),
@@ -202,7 +214,7 @@ index e8dd844..4723417 100644
              ],
          ))
      return actions
-@@ -134,6 +161,10 @@ def generate_launch_description():
+@@ -134,6 +164,10 @@ def generate_launch_description():
                                            'the real arms (see start_traj_mode, start_point_queue_mode).'),
          DeclareLaunchArgument('publish_robot_tf', default_value='true',
                                description='false: publish the simulated TF on <ns>/sim_tf instead of <ns>/tf.'),
