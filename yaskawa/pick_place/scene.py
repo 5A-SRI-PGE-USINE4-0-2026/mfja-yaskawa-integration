@@ -13,6 +13,7 @@ GRIPPER = DIRECTORY / 'hc10_gripper.xacro'
 NAMESPACE = '/yaskawa_RIGHT'
 GAZEBO_ROBOT = '/model/yaskawa_RIGHT'
 CUBE = 'mfja_pick_cube'
+TABLE = 'room315_yaskawa_table_2'
 SHUTTLE = 'room315_docked_shuttle'
 SHUTTLE_COLLISION = 'room315_shuttle_robot_collision'
 # Center and dimensions of the upper face of shuttle.STL in the model frame.
@@ -81,7 +82,7 @@ def shuttle_box():
     return center, size
 
 
-def cube_sdf(config, *, shuttle=False):
+def cube_sdf(config):
     size = config['cube']['size_m']
     mass = config['cube']['mass_kg']
     inertia = mass * size**2 / 6
@@ -94,7 +95,7 @@ def cube_sdf(config, *, shuttle=False):
           <collision>{CUBE}_collision</collision>
           <topic>/model/{CUBE}/support_contact</topic>
         </contact>
-      </sensor>""" if shuttle else ''
+      </sensor>"""
     return f"""<sdf version="1.9">
   <model name="{CUBE}">
     <link name="cube_link">

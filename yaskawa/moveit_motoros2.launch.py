@@ -91,13 +91,16 @@ def launch_setup(context):
     elif scene == 'empty':
         set_base_pose(robot, arm['standalone_pose'])
 
+    controller_config = real / 'moveit_controllers.yaml'
+    if pick_place:
+        controller_config = get_package_share_path('mfja_yaskawa_bringup') / 'config/moveit_controllers.yaml'
     config = (
         MoveItConfigsBuilder(namespace, package_name='motoman_hc10_moveit_config')
         .robot_description(file_path=urdf_path)
         .robot_description_semantic(file_path=real / f'{namespace}.srdf')
         .robot_description_kinematics(file_path=real / 'kinematics.yaml')
         .joint_limits(file_path=real / 'joint_limits.yaml')
-        .trajectory_execution(file_path=real / 'moveit_controllers.yaml', moveit_manage_controllers=False)
+        .trajectory_execution(file_path=controller_config, moveit_manage_controllers=False)
         .planning_pipelines(pipelines=['ompl'], default_planning_pipeline='ompl')
         .to_moveit_configs()
     ).to_dict()

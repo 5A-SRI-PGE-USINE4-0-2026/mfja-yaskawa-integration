@@ -1,4 +1,4 @@
-"""Pick and place the Room 315 cube through MoveIt and simulated MotoROS2."""
+"""Pick and place the Room 315 cube through MoveIt and the PGE ros2_control controllers."""
 
 import argparse
 from contextlib import contextmanager
@@ -8,13 +8,13 @@ import math
 
 from builtin_interfaces.msg import Duration
 from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion
-from motoros2_interfaces.srv import WriteSingleIO
 from moveit_msgs.msg import (
     AllowedCollisionEntry, AttachedCollisionObject, CollisionObject, Constraints, JointConstraint, MoveItErrorCodes,
     OrientationConstraint, PlanningScene, PlanningSceneComponents, PlanningSceneWorld, PositionIKRequest, RobotState,
 )
 from moveit_msgs.srv import ApplyPlanningScene, GetCartesianPath, GetPlanningScene, GetPositionIK
 import rclpy
+from rclpy.signals import SignalHandlerOptions
 from ros_gz_interfaces.msg import Contacts
 from sensor_msgs.msg import JointState
 from shape_msgs.msg import SolidPrimitive
@@ -22,13 +22,12 @@ from std_msgs.msg import Header
 from tf2_msgs.msg import TFMessage
 
 from moveit_goal import GROUP, JOINTS, MoveItClient, pose_in_world, pose_values
+from pick_place.gripper import GripperClient
+from pick_place.ros2_control import MAX_TRAJECTORY_POINTS, DirectControl
 from pick_place.scene import (
     CUBE, DEFAULT_CONFIG, JAW_JOINTS, JAW_LINKS, SHUTTLE, SHUTTLE_COLLISION,
-    SHUTTLE_DECK_SIZE_XY, SHUTTLE_DECK_XY, TCP, load_config, shuttle_box,
+    SHUTTLE_DECK_SIZE_XY, SHUTTLE_DECK_XY, TABLE, TCP, load_config, shuttle_box,
 )
-
-MAX_MOTOROS_POINTS = 200
-
 
 def xyz(pose):
     return pose_values(pose)[:3]
@@ -62,8 +61,11 @@ def joint_goal(angles, tolerance=0.001):
 
 class PickPlace(MoveItClient):
     def __init__(self, node, config, *, shuttle=False):
-        super().__init__(node, 'right')
+        super().__init__(node, 'right', joint_states='joint_state_broadcaster/joint_states')
         self.config = config
+        self.gripper = GripperClient(node, self.namespace)
+        self.control = DirectControl(self)
+        self.support = SHUTTLE if shuttle else TABLE
         self.cube = None
         self.cube_stamp = 0.0
         self.jaws = None
@@ -81,16 +83,15 @@ class PickPlace(MoveItClient):
         self.subscriptions = [
             node.create_subscription(TFMessage, self.path('pick/cube_pose'), self.on_cube, 10),
             node.create_subscription(JointState, self.path('pick/joint_states'), self.on_jaws, 10),
+            node.create_subscription(Contacts, self.path('pick/support_contact'), self.on_support, 10),
             *(node.create_subscription(
                 Contacts, self.path(f'pick/{side}_contact'),
                 lambda message, key=side: self.on_contact(key, message), 10,
             ) for side in ('left', 'right')),
         ]
         if shuttle:
-            self.subscriptions.extend([
-                node.create_subscription(PoseStamped, self.path('pick/shuttle_pose'), self.on_shuttle_pose, 10),
-                node.create_subscription(Contacts, self.path('pick/support_contact'), self.on_support, 10),
-            ])
+            self.subscriptions.append(
+                node.create_subscription(PoseStamped, self.path('pick/shuttle_pose'), self.on_shuttle_pose, 10))
 
     def on_shuttle_pose(self, message):
         if message.header.frame_id not in ('world', 'room_315_only'):
@@ -104,8 +105,8 @@ class PickPlace(MoveItClient):
     def on_support(self, message):
         for contact in message.contacts:
             parts = [part.name.split('::') for part in (contact.collision1, contact.collision2)]
-            if (any(SHUTTLE in part and SHUTTLE_COLLISION in part for part in parts)
-                    and any(CUBE in part for part in parts)):
+            if (any(self.support in part and (not self.shuttle or SHUTTLE_COLLISION in part)
+                    for part in parts) and any(CUBE in part for part in parts)):
                 self.support_contact_time = self.cube_stamp
 
     def parked(self):
@@ -178,6 +179,11 @@ class PickPlace(MoveItClient):
         self.wait(lambda: self.cube_stamp >= until, 20)
 
     def log(self, stage, tcp=None, **measurements):
+        if self.cube:
+            age = self.cube_stamp - self.support_contact_time
+            measurements.setdefault('support', self.support)
+            measurements.setdefault('support_contact', age <= 0.25)
+            measurements.setdefault('support_contact_age_s', age if math.isfinite(age) else None)
         if self.shuttle and self.shuttle_pose:
             measurements.setdefault('shuttle_m', xyz(self.shuttle_pose))
             measurements.setdefault('shuttle_contact', self.cube_stamp - self.support_contact_time <= 0.25)
@@ -191,12 +197,9 @@ class PickPlace(MoveItClient):
         }), flush=True)
 
     def command(self, action):
-        addr = self.config['io'][action]
-        for value in (1, 0):
-            response = self.call('write_single_io', WriteSingleIO, WriteSingleIO.Request(
-                address=addr, value=value))
-            if not response.success:
-                raise RuntimeError(f'MotoROS2 IO {addr}: {response.message}')
+        self.gripper.pulse(action, hold=0.25, timeout=5.0)
+        self.log('gripper_gpio', request=action,
+                 command_topic=self.path('gripper_controller/commands'), gpio_released=self.gripper.states)
 
     def open(self, action='open'):
         self.command(action)
@@ -243,19 +246,19 @@ class PickPlace(MoveItClient):
         self.scene_attached = attached
 
     @contextmanager
-    def allow_deck_touch(self):
+    def allow_support_touch(self):
         fields = PlanningSceneComponents
         original = self.call('get_planning_scene', GetPlanningScene, GetPlanningScene.Request(
             components=fields(components=fields.ALLOWED_COLLISION_MATRIX),
         )).scene.allowed_collision_matrix
         matrix = deepcopy(original)
-        for name in (CUBE, SHUTTLE):
+        for name in (CUBE, self.support):
             if name not in matrix.entry_names:
                 matrix.entry_names.append(name)
                 for row in matrix.entry_values:
                     row.enabled.append(False)
                 matrix.entry_values.append(AllowedCollisionEntry(enabled=[False] * len(matrix.entry_names)))
-        cube, deck = (matrix.entry_names.index(name) for name in (CUBE, SHUTTLE))
+        cube, deck = (matrix.entry_names.index(name) for name in (CUBE, self.support))
         matrix.entry_values[cube].enabled[deck] = matrix.entry_values[deck].enabled[cube] = True
         try:
             self.apply_collision_matrix(matrix)
@@ -270,7 +273,7 @@ class PickPlace(MoveItClient):
         if not result.success:
             raise RuntimeError('MoveIt rejected the collision matrix update.')
 
-    def place_on_shuttle(self, target):
+    def place_on_support(self, target):
         # Compensate the measured offset in the grasp before the final vertical descent.
         actual_tcp = self.tcp()
         offset = pose_in_world(relative_pose(self.cube, actual_tcp), Pose(orientation=target.orientation))
@@ -280,27 +283,54 @@ class PickPlace(MoveItClient):
                            z=target.position.z - offset.position.z),
             orientation=target.orientation,
         )
-        self.move('place', at_height(tool_target, 0.006), carrying=True)
-        with self.allow_deck_touch():
+        clearance = 0.006 if self.shuttle else self.config['release_clearance_m']
+        self.move('place', at_height(tool_target, clearance), carrying=True)
+        with self.allow_support_touch():
+            descent_started = self.cube_stamp
             self.move('touchdown', at_height(tool_target, -0.0015), carrying=True, speed=0.025)
-            self.parked()
-            if (self.cube_stamp - self.support_contact_time > 0.075
-                    or math.dist(xyz(self.cube), xyz(target)) > 0.002):
-                raise RuntimeError('Cube is not seated at the center of the shuttle. Gripper remains closed.')
+            touchdown_tcp = self.tcp()
+            if not self.wait_for_support('touchdown', since=descent_started):
+                descent_started = self.cube_stamp
+                self.move('settle', at_height(tool_target, -0.0025), carrying=True, speed=0.025)
+                touchdown_tcp = self.tcp()
+                if not self.wait_for_support('settle', since=descent_started):
+                    raise RuntimeError('Gazebo did not confirm support. Gripper remains closed.')
+            position_error = math.dist(xyz(self.cube), xyz(target))
+            height_error = abs(self.cube.position.z - target.position.z)
+            if position_error > (0.002 if self.shuttle else 0.012) or height_error > 0.0002:
+                self.log('support_off_target', touchdown_tcp, target_cube_m=xyz(target), height_error_m=height_error)
+                raise RuntimeError('The supported cube is off target. Gripper remains closed.')
             supported_z = self.cube.position.z
-            self.log('supported_before_open', self.tcp())
+            self.log('supported_before_open', touchdown_tcp)
             self.opening_lowest_z = supported_z
+            opening_started = self.cube_stamp
             self.open()
             self.sample_for(0.40)
+            if not self.wait_for_support('after_open', since=opening_started):
+                raise RuntimeError('Gazebo did not confirm support after opening.')
             downward_motion = supported_z - self.opening_lowest_z
             self.opening_lowest_z = None
-            if (self.cube_stamp - self.support_contact_time > 0.075
-                    or max(downward_motion, abs(self.cube.position.z - supported_z)) > 0.0015):
-                raise RuntimeError('The cube shifted vertically after opening on the shuttle.')
+            if max(downward_motion, abs(self.cube.position.z - supported_z)) > 0.0015:
+                raise RuntimeError('The cube shifted vertically after opening on the support.')
             self.sync_scene()
         self.log('release', self.tcp(), planner_payload=False,
                  release_vertical_change_m=self.cube.position.z - supported_z,
                  opening_downward_motion_m=downward_motion)
+
+    def wait_for_support(self, phase, *, since=-math.inf):
+        # Resting contact can go quiet after the impact while the fingers still support the cube.
+        # Require a contact from this descent and check the measured seating height before release.
+        def touching():
+            self.parked()
+            return (self.support_contact_time >= since
+                    and self.cube_stamp - self.support_contact_time <= 0.25)
+
+        try:
+            self.wait(touching, 5)
+        except TimeoutError:
+            self.log('support_unconfirmed', phase=phase)
+            return False
+        return True
 
     def move(self, stage, pose, *, seed=None, carrying=False, speed=0.10):
         self.parked()
@@ -341,10 +371,11 @@ class PickPlace(MoveItClient):
             trajectory = self.plan(joint_goal([angles[name] for name in JOINTS], 0.0003),
                                    path_constraints=path).trajectory
         points = trajectory.joint_trajectory.points
-        if not 2 <= len(points) <= MAX_MOTOROS_POINTS:
+        if not 2 <= len(points) <= MAX_TRAJECTORY_POINTS:
             raise RuntimeError(f'{stage}: MoveIt produced {len(points)} points.')
         self.parked()
-        self.execute(trajectory, check=self.parked if self.shuttle else None)
+        request = 'compute_cartesian_path' if seed is None else 'plan_kinematic_path'
+        self.control.execute(stage, request, trajectory, check=self.parked)
         self.sample_for(0.15)
         self.parked()
         actual = self.tcp()
@@ -369,16 +400,16 @@ class PickPlace(MoveItClient):
         for _ in range(3):
             result = super().plan(constraints, path_constraints=path_constraints)
             count = len(result.trajectory.joint_trajectory.points)
-            if 2 <= count <= MAX_MOTOROS_POINTS:
+            if 2 <= count <= MAX_TRAJECTORY_POINTS:
                 return result
             self.log('replan', rejected_points=count)
-        raise RuntimeError(f'MoveIt could not plan within the {MAX_MOTOROS_POINTS}-point limit.')
+        raise RuntimeError(f'MoveIt could not plan within the {MAX_TRAJECTORY_POINTS}-point limit.')
 
     def rest(self):
         target = self.config['rest_joints_rad']
         plan = self.plan(joint_goal(target))
         self.parked()
-        self.execute(plan.trajectory, check=self.parked if self.shuttle else None)
+        self.control.execute('rest', 'plan_kinematic_path', plan.trajectory, check=self.parked)
         self.sample_for(0.20)
         error = max(abs(actual - goal) for actual, goal in zip(self.positions, target, strict=True))
         if error > 0.01:
@@ -429,26 +460,18 @@ class PickPlace(MoveItClient):
         if self.cube.position.z - start_cube[2] < height * 0.70:
             raise RuntimeError('The cube did not lift from the table.')
         self.move('transfer', at_height(place, transfer_height), seed=transfer_seed, carrying=True)
-        if self.shuttle:
-            self.place_on_shuttle(place)
-        else:
-            self.move('place', at_height(place, self.config['release_clearance_m']), carrying=True)
-            self.open()
-            self.sample_for(0.40)
-            self.sync_scene()
-            self.log('release', self.tcp(), planner_payload=False)
+        self.place_on_support(place)
         self.move('retract', at_height(place, transfer_height))
         self.rest()
         self.parked()
         deposit_error = math.dist(xyz(self.cube), xyz(place))
         if deposit_error > (0.002 if self.shuttle else 0.012) or any(self.contacts().values()):
             raise RuntimeError(f'Deposit error {deposit_error:.4f} m.')
-        support = {}
-        if self.shuttle:
-            if self.cube_stamp - self.support_contact_time > 0.25:
-                raise RuntimeError('Gazebo did not report contact between the cube and the shuttle deck.')
-            support['shuttle_contact'] = True
-        self.log('done', self.tcp(), passed=True, deposit_error_m=deposit_error, **support)
+        resting_tcp = self.tcp()
+        if not self.wait_for_support('after_rest'):
+            raise RuntimeError(f'Gazebo did not confirm that the cube remains on {self.support}.')
+        self.log('done', resting_tcp, passed=True, deposit_error_m=deposit_error)
+
 
 
 def main():
@@ -465,17 +488,23 @@ def main():
     config = load_config(args.config)
     if args.shuttle and 'shuttle' not in config:
         parser.error('--shuttle requires a shuttle section in the configuration')
-    rclpy.init()
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = rclpy.create_node('mfja_pick_place')
     try:
         demo = PickPlace(node, config, shuttle=args.shuttle)
-        demo.wait(lambda: demo.cube is not None and demo.jaws is not None
-                  and demo.positions is not None, 55)
+        try:
+            demo.wait(lambda: demo.cube is not None and demo.jaws is not None
+                      and demo.positions is not None, 75)
+        except TimeoutError:
+            demo.log('startup_state_incomplete')
+            raise
         initial_cube = xyz(demo.cube)
         demo.sample_for(0.30)
         if math.dist(initial_cube, xyz(demo.cube)) > 0.005:
             raise RuntimeError('The cube has not settled on the support.')
         demo.station()
+        if not demo.gripper.ready(20):
+            raise RuntimeError('PGE gripper GPIO commands or state are unavailable.')
         demo.open('init')
         demo.log('initialized')
         if args.gripper_only:
@@ -485,8 +514,11 @@ def main():
             demo.open()
             demo.log('opened', passed=True)
         else:
-            for demo.iteration in range(1, args.cycles + 1):
-                demo.run_cycle()
+            with demo.control.point_queue() as controller:
+                demo.log('point_queue_started', **controller)
+                for demo.iteration in range(1, args.cycles + 1):
+                    demo.run_cycle()
+            demo.log('point_queue_stopped')
     finally:
         node.destroy_node()
         rclpy.shutdown()

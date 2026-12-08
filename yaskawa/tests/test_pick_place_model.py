@@ -59,7 +59,7 @@ def test_shuttle_deck_and_cube_support_sensor():
     center, dimensions = shuttle_box()
     assert math.isclose(center[2] + dimensions[2] / 2, 0.0785)
     assert math.isclose(center[2] - dimensions[2] / 2, -0.085)
-    model = ET.fromstring(cube_sdf(config, shuttle=True)).find('model')
+    model = ET.fromstring(cube_sdf(config)).find('model')
     assert model.findtext('link/sensor/contact/collision') == model.find('link/collision').attrib['name']
 
 
